@@ -5,7 +5,7 @@
 **Post-quantum end-to-end encrypted messaging, zero-plaintext blind relaying, and constrained-radio cryptography in a single Rust binary and C11 SDK.**
 
 [![CI](https://github.com/justadude75/sovereign-comms/actions/workflows/ci.yml/badge.svg)](https://github.com/justadude75/sovereign-comms/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/justadude75/sovereign-comms?color=2563eb)](https://github.com/justadude75/sovereign-comms/releases/tag/v1.1.0)
+[![Release](https://img.shields.io/github/v/release/justadude75/sovereign-comms?color=2563eb)](https://github.com/justadude75/sovereign-comms/releases/tag/v1.2.0)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-059669.svg)](LICENSE-MIT)
 [![Rust](https://img.shields.io/badge/rust-edition%202024-111827.svg)](Cargo.toml)
 
@@ -25,7 +25,7 @@ Sovereign Comms is an open-standard, permissively licensed (`MIT OR Apache-2.0`)
 - **Zero-Plaintext Blind PQ Relay** over native **TLS 1.3** (`rustls` + `ring`) with opaque 32-byte BLAKE3 mailboxes (no phone numbers or email addresses), adaptive **BLAKE3 Hashcash Proof-of-Work**, per-IP sliding-window rate limiting, zero-content push wakeup hooks, and zero-PII `/healthz` + Prometheus `/metrics`.
 - **Constrained Radio & Voice** support for replay-protected 20 ms encrypted voice frames and **RFC 9011 `51 B` LoRaWAN SF12 / satellite SCHC** fragmentation alongside a standalone **C99/C11 & Python Edge SDK** (`48 B` PASTA-3 / `124 B` Ascon).
 
-- **Zero-Trust Multi-User SaaS WebApp (`sovereign-comms saas-relay`)** where **100% of NIST FIPS 203 `ML-KEM-768` + NIST SP 800-232 `Ascon-AEAD128` + WebCrypto `ECDSA P-256` execute strictly inside each user's browser** (`0` private keys on server, `0` plaintext on server) with real-time SSE wakeups, playable PCM WAV voice notes, encrypted file transfers, and shareable `?invite=` links.
+- **Zero-Trust Multi-User SaaS WebApp (`sovereign-comms saas-relay`)** where **100% of NIST FIPS 203 `ML-KEM-768` + NIST SP 800-232 `Ascon-AEAD128` + WebCrypto `ECDSA P-256` (with optional `mesh-wasm` FIPS 204 `ML-DSA-65` hybrid parity) execute strictly inside each user's browser** (`0` private keys on server, `0` plaintext on server) with **Passkey/PRF & PBKDF2-encrypted `IndexedDB` key vaults**, **E2EE WebRTC SFrame live PQ calls**, real-time SSE wakeups, playable PCM WAV voice notes, encrypted file transfers, and shareable `?invite=` links.
 
 <p align="center">
   <img src="docs/assets/zero-trust-saas-webapp.png" alt="Sovereign Comms Zero-Trust Multi-User SaaS WebApp" width="900" />
