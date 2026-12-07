@@ -179,10 +179,13 @@ struct UiState {
     sessions: HashMap<(String, String), PqRatchetSession>,
     verified_pairs: HashSet<String>,
     transcript: Vec<TranscriptEntry>,
+    /// Verified decrypted media blobs (`msg_id -> (mime, filename, bytes)`) served via `/api/media/*`
+    media_blobs: HashMap<u64, (String, String, Vec<u8>)>,
     relay_log: Vec<RelayAuditEvent>,
     acl: AclPolicy,
     next_msg_id: u64,
     next_log_id: u64,
+    state_rev: u64,
     started_ms: u64,
 }
 
@@ -220,10 +223,12 @@ impl UiState {
             sessions: HashMap::new(),
             verified_pairs: HashSet::new(),
             transcript: Vec::new(),
+            media_blobs: HashMap::new(),
             relay_log: Vec::new(),
             acl: AclPolicy::default(),
             next_msg_id: 1,
             next_log_id: 1,
+            state_rev: 1,
             started_ms: now_unix_ms(),
         }
     }
@@ -244,6 +249,7 @@ impl UiState {
         };
         let id = self.next_log_id;
         self.next_log_id += 1;
+        self.state_rev += 1;
         self.relay_log.insert(
             0,
             RelayAuditEvent {
@@ -524,52 +530,79 @@ impl UiState {
         let raw_audio = match &audio_b64 {
             Some(s) if !s.is_empty() => base64::engine::general_purpose::STANDARD
                 .decode(s)
-                .unwrap_or_else(|_| vec![0x5A; 96]),
-            _ => vec![0x5A; 96],
+                .map_err(|_| anyhow::anyhow!("invalid base64 audio payload"))?,
+            _ => anyhow::bail!("empty audio payload"),
         };
-        let frame_slice = raw_audio[..raw_audio.len().min(480)].to_vec();
-        let voice = VoicePayload {
-            stream_id: (self.next_msg_id as u32).max(1),
-            timestamp_ms: duration_ms as u64,
-            codec: codec.to_string(),
-            frame_bytes: frame_slice,
-        };
+        anyhow::ensure!(
+            !raw_audio.is_empty() && raw_audio.len() <= 524_288,
+            "voice note must be between 1 B and 512 KiB"
+        );
 
         let (mut a_sess, init) = PqRatchetSession::initiate(&a, &b_pub)?;
         let mut b_sess = PqRatchetSession::accept(&b, &init)?;
 
         let t_enc = Instant::now();
-        let sealed = seal_voice_frame(&mut a_sess, &voice)?;
+        let mut sealed_frames = Vec::new();
+        let mut total_wire = 0usize;
+        let stream_id = (self.next_msg_id as u32).max(1);
+        for (idx, chunk) in raw_audio.chunks(800).enumerate() {
+            let voice = VoicePayload {
+                stream_id,
+                timestamp_ms: (idx as u64) * 20,
+                codec: codec.to_string(),
+                frame_bytes: chunk.to_vec(),
+            };
+            let sealed = seal_voice_frame(&mut a_sess, &voice)?;
+            total_wire += bincode::serialize(&sealed)?.len();
+            sealed_frames.push(sealed);
+        }
         let encrypt_us = t_enc.elapsed().as_micros() as u64;
-        let wire_bytes = bincode::serialize(&sealed)?.len();
 
         let t_rel = Instant::now();
         let relay = self.relay_client();
-        relay.push(b_pub.mailbox_id, RelayEnvelope::Message(sealed.clone()))?;
+        for sealed in &sealed_frames {
+            relay.push(b_pub.mailbox_id, RelayEnvelope::Message(sealed.clone()))?;
+        }
         let relay_us = t_rel.elapsed().as_micros() as u64;
 
         let t_dec = Instant::now();
-        let opened = open_voice_frame(&mut b_sess, &b, &sealed)?;
+        let mut recovered_audio = Vec::with_capacity(raw_audio.len());
+        for sealed in &sealed_frames {
+            let opened = open_voice_frame(&mut b_sess, &b, sealed)?;
+            recovered_audio.extend_from_slice(&opened.frame_bytes);
+        }
         let decrypt_us = t_dec.elapsed().as_micros() as u64;
-        anyhow::ensure!(opened == voice, "voice frame payload mismatch");
-        let replay_blocked = open_voice_frame(&mut b_sess, &b, &sealed).is_err();
+        anyhow::ensure!(recovered_audio == raw_audio, "voice frame payload mismatch");
+        let replay_blocked = open_voice_frame(&mut b_sess, &b, &sealed_frames[0]).is_err();
         anyhow::ensure!(replay_blocked, "replayed voice frame MUST be rejected");
 
         if b_online {
             let _ = relay.fetch_authenticated(&b);
         }
 
+        let first = &sealed_frames[0];
+        let mime_clean = mime.unwrap_or_else(|| "audio/wav".to_string());
         self.push_log(
             "VOICE_NOTE_SEALED",
             &peer_mhex,
-            wire_bytes,
+            total_wire,
             format!(
-                "Encrypted Voice Note ({codec}, {duration_ms}ms, {MEDIA_PAD_BLOCK}B Ascon-AEAD128, seal={encrypt_us}us, open={decrypt_us}us, replay_blocked=true)"
+                "Encrypted Voice Note ({codec}, {duration_ms}ms, {} x {MEDIA_PAD_BLOCK}B Ascon-AEAD128 frames, seal={encrypt_us}us, open={decrypt_us}us, replay_blocked=true)",
+                sealed_frames.len()
             ),
         );
 
         let id = self.next_msg_id;
         self.next_msg_id += 1;
+        self.state_rev += 1;
+        self.media_blobs.insert(
+            id,
+            (
+                mime_clean.clone(),
+                format!("voice-note-{id}.wav"),
+                recovered_audio,
+            ),
+        );
         let now = now_unix_ms();
         let entry = TranscriptEntry {
             id,
@@ -578,12 +611,12 @@ impl UiState {
             to: to.to_string(),
             timestamp_ms: now,
             plaintext: format!("Encrypted Voice Note ({:.1}s)", duration_ms as f64 / 1000.0),
-            wire_bytes,
-            padded_block_bytes: sealed.ciphertext.len(),
-            ciphertext_hex_preview: hex::encode(&sealed.ciphertext[..24.min(sealed.ciphertext.len())]),
-            tag_hex: hex::encode(sealed.tag),
-            epoch: sealed.epoch,
-            seq: sealed.seq,
+            wire_bytes: total_wire,
+            padded_block_bytes: sealed_frames.len() * MEDIA_PAD_BLOCK,
+            ciphertext_hex_preview: hex::encode(&first.ciphertext[..24.min(first.ciphertext.len())]),
+            tag_hex: hex::encode(first.tag),
+            epoch: first.epoch,
+            seq: first.seq,
             pcs_rekeyed: false,
             cover_dummies_sent: 0,
             delivered: b_online,
@@ -593,8 +626,8 @@ impl UiState {
             encrypt_us,
             relay_us,
             decrypt_us: Some(decrypt_us),
-            voice_audio_b64: audio_b64,
-            voice_mime: mime,
+            voice_audio_b64: None,
+            voice_mime: Some(mime_clean),
             voice_duration_ms: Some(duration_ms),
             voice_codec: Some(codec.to_string()),
             replay_blocked,
@@ -681,7 +714,6 @@ impl UiState {
         }
 
         let first = &sealed_chunks[0];
-        let verified_b64 = base64::engine::general_purpose::STANDARD.encode(&recovered);
         self.push_log(
             "FILE_SEALED_E2EE",
             &peer_mhex,
@@ -695,6 +727,11 @@ impl UiState {
 
         let id = self.next_msg_id;
         self.next_msg_id += 1;
+        self.state_rev += 1;
+        self.media_blobs.insert(
+            id,
+            (file_mime.to_string(), file_name.to_string(), recovered),
+        );
         let now = now_unix_ms();
         let entry = TranscriptEntry {
             id,
@@ -727,7 +764,7 @@ impl UiState {
             file_mime: Some(file_mime.to_string()),
             file_size: Some(raw_bytes.len()),
             file_digest: Some(rec_digest[..16].to_string()),
-            file_b64: Some(verified_b64),
+            file_b64: None,
             lora_tiles: None,
             lora_tamper_blocked: false,
         };
@@ -986,6 +1023,10 @@ impl UiState {
     }
 
     fn snapshot(&self) -> serde_json::Value {
+        self.snapshot_for_user(None)
+    }
+
+    fn snapshot_for_user(&self, scoped_user: Option<&str>) -> serde_json::Value {
         let relay_stats = self.relay_client().stats().unwrap_or(RelayStats {
             registered_mailboxes: self.devices.len(),
             queued_envelopes: 0,
@@ -1008,12 +1049,17 @@ impl UiState {
             .filter_map(|k| self.device_summary(k))
             .collect();
 
-        // Build unique pair sessions summary
         let mut seen_pairs = HashSet::new();
         let mut sessions = Vec::new();
         for ((owner, peer), sess) in &self.sessions {
             let pk = canonical_pair(owner, peer);
             if !seen_pairs.insert(pk.clone()) {
+                continue;
+            }
+            if let Some(u) = scoped_user
+                && owner != u
+                && peer != u
+            {
                 continue;
             }
             let sn = match (self.devices.get(owner), self.devices.get(peer)) {
@@ -1036,8 +1082,18 @@ impl UiState {
         }
         sessions.sort_by(|a, b| a.pair_key.cmp(&b.pair_key));
 
+        let transcript: Vec<&TranscriptEntry> = match scoped_user {
+            Some(u) => self
+                .transcript
+                .iter()
+                .filter(|t| t.from == u || t.to == u)
+                .collect(),
+            None => self.transcript.iter().collect(),
+        };
+
         serde_json::json!({
             "version": env!("CARGO_PKG_VERSION"),
+            "state_rev": self.state_rev,
             "mesh_connected": self.mesh_connected,
             "relay_addr": self.relay_addr,
             "metrics_addr": self.metrics_addr,
@@ -1047,7 +1103,7 @@ impl UiState {
             "relay_stats": relay_stats,
             "devices": devices,
             "sessions": sessions,
-            "transcript": self.transcript,
+            "transcript": transcript,
             "relay_log": self.relay_log,
             "acl": self.acl,
         })
@@ -1630,8 +1686,40 @@ fn handle_http_conn(stream: TcpStream, state: Arc<Mutex<UiState>>, consumer_defa
             );
         }
         ("GET", "/api/state") => {
-            let snap = state.lock().unwrap().snapshot();
+            let scoped_user = query
+                .split('&')
+                .find_map(|kv| kv.strip_prefix("user="))
+                .filter(|u| !u.is_empty());
+            let snap = state.lock().unwrap().snapshot_for_user(scoped_user);
             write_json(stream, "200 OK", &snap);
+        }
+        ("GET", "/api/media/voice") | ("GET", "/api/media/file") => {
+            let id: u64 = query
+                .split('&')
+                .find_map(|kv| kv.strip_prefix("id="))
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0);
+            let blob = state.lock().unwrap().media_blobs.get(&id).cloned();
+            if let Some((mime, filename, bytes)) = blob {
+                let extra_hdr = if path == "/api/media/file" {
+                    format!(
+                        "Content-Disposition: attachment; filename=\"{}\"\r\n",
+                        filename.replace('"', "_")
+                    )
+                } else {
+                    "Accept-Ranges: bytes\r\n".to_string()
+                };
+                let header = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: {mime}\r\n{extra_hdr}Content-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+                    bytes.len()
+                );
+                let mut s = stream;
+                let _ = s.write_all(header.as_bytes());
+                let _ = s.write_all(&bytes);
+                let _ = s.flush();
+            } else {
+                write_json(stream, "404 Not Found", &serde_json::json!({ "error": "media not found" }));
+            }
         }
         ("GET", "/api/metrics") => {
             let m_addr = state.lock().unwrap().metrics_addr.clone();
@@ -1927,27 +2015,30 @@ fn handle_http_conn(stream: TcpStream, state: Arc<Mutex<UiState>>, consumer_defa
 
 /// Launch the embedded Tailscale-style Web Control Plane + native TLS 1.3 local Blind PQ Relay.
 pub fn serve_comms_ui(
+    bind: &str,
     port: u16,
     external_relay: Option<String>,
     data_dir: PathBuf,
     passphrase: String,
     seed_demo: bool,
 ) -> Result<()> {
-    serve_comms_web(port, external_relay, data_dir, passphrase, seed_demo, false)
+    serve_comms_web(bind, port, external_relay, data_dir, passphrase, seed_demo, false)
 }
 
 /// Launch the Consumer Messenger PWA WebApp (`/` = Messenger PWA, `/console` = Network Control Plane).
 pub fn serve_comms_app(
+    bind: &str,
     port: u16,
     external_relay: Option<String>,
     data_dir: PathBuf,
     passphrase: String,
     seed_demo: bool,
 ) -> Result<()> {
-    serve_comms_web(port, external_relay, data_dir, passphrase, seed_demo, true)
+    serve_comms_web(bind, port, external_relay, data_dir, passphrase, seed_demo, true)
 }
 
 fn serve_comms_web(
+    bind: &str,
     port: u16,
     external_relay: Option<String>,
     data_dir: PathBuf,
@@ -2006,7 +2097,7 @@ fn serve_comms_web(
     }
 
     let state = Arc::new(Mutex::new(initial));
-    let listener = TcpListener::bind(("127.0.0.1", port))?;
+    let listener = TcpListener::bind((bind, port))?;
     let bound = listener.local_addr()?;
     println!("==================================================================");
     println!(
@@ -2018,8 +2109,8 @@ fn serve_comms_web(
             "Public-Launch PQ Control Plane & UI"
         }
     );
-    println!("  Consumer App : http://127.0.0.1:{}/app", bound.port());
-    println!("  Admin Console: http://127.0.0.1:{}/console", bound.port());
+    println!("  Consumer App : http://{}:{}/app", bind, bound.port());
+    println!("  Admin Console: http://{}:{}/console", bind, bound.port());
     println!(
         "  Blind Relay  : {} (TLS 1.3 + AuthFetch + PoW={}b)",
         relay_addr, pow_bits

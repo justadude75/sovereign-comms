@@ -42,6 +42,9 @@ struct Cli {
 enum Command {
     /// Launch the Consumer Messenger PWA WebApp + local TLS 1.3 Blind PQ Relay.
     App {
+        /// Bind IP (`127.0.0.1` for local desktop, `0.0.0.0` for LAN/Tailnet/VPS multi-user).
+        #[arg(long, default_value = "127.0.0.1")]
+        bind: String,
         #[arg(long, default_value_t = 8789)]
         port: u16,
         /// Optional external Blind Relay address (if omitted, starts an embedded TLS 1.3 Blind Relay).
@@ -57,6 +60,8 @@ enum Command {
     },
     /// Launch the embedded Tailscale-style Web Control Plane + local TLS 1.3 Blind PQ Relay.
     Ui {
+        #[arg(long, default_value = "127.0.0.1")]
+        bind: String,
         #[arg(long, default_value_t = 8788)]
         port: u16,
         /// Optional external Blind Relay address (if omitted, starts an embedded TLS 1.3 Blind Relay).
@@ -391,19 +396,21 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.cmd {
         Command::App {
+            bind,
             port,
             relay,
             dir,
             passphrase,
             clean,
-        } => serve_comms_app(port, relay, dir, passphrase, !clean),
+        } => serve_comms_app(&bind, port, relay, dir, passphrase, !clean),
         Command::Ui {
+            bind,
             port,
             relay,
             dir,
             passphrase,
             clean,
-        } => serve_comms_ui(port, relay, dir, passphrase, !clean),
+        } => serve_comms_ui(&bind, port, relay, dir, passphrase, !clean),
         Command::TlsInit {
             out_dir,
             dns_sans,
