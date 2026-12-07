@@ -1,0 +1,15 @@
+{$DOMAIN:localhost} {
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "no-referrer"
+    }
+
+    reverse_proxy saas-relay:8790 {
+        # Flush SSE wakeup events immediately without proxy buffering
+        flush_interval -1
+    }
+}

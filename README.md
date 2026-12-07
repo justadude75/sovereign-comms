@@ -25,10 +25,18 @@ Sovereign Comms is an open-standard, permissively licensed (`MIT OR Apache-2.0`)
 - **Zero-Plaintext Blind PQ Relay** over native **TLS 1.3** (`rustls` + `ring`) with opaque 32-byte BLAKE3 mailboxes (no phone numbers or email addresses), adaptive **BLAKE3 Hashcash Proof-of-Work**, per-IP sliding-window rate limiting, zero-content push wakeup hooks, and zero-PII `/healthz` + Prometheus `/metrics`.
 - **Constrained Radio & Voice** support for replay-protected 20 ms encrypted voice frames and **RFC 9011 `51 B` LoRaWAN SF12 / satellite SCHC** fragmentation alongside a standalone **C99/C11 & Python Edge SDK** (`48 B` PASTA-3 / `124 B` Ascon).
 
+- **Zero-Trust Multi-User SaaS WebApp (`sovereign-comms saas-relay`)** where **100% of NIST FIPS 203 `ML-KEM-768` + NIST SP 800-232 `Ascon-AEAD128` + WebCrypto `ECDSA P-256` execute strictly inside each user's browser** (`0` private keys on server, `0` plaintext on server) with real-time SSE wakeups, playable PCM WAV voice notes, encrypted file transfers, and shareable `?invite=` links.
+
+<p align="center">
+  <img src="docs/assets/zero-trust-saas-webapp.png" alt="Sovereign Comms Zero-Trust Multi-User SaaS WebApp" width="900" />
+  <br />
+  <em>Zero-Trust Multi-User SaaS WebApp (<code>sovereign-comms saas-relay</code>): 100% in-browser NIST FIPS 203 ML-KEM-768 + SP 800-232 Ascon-AEAD128 encryption, playable WAV voice notes, encrypted files, live SSE drain-on-fetch, and <code>0-Key Proof</code> server audit.</em>
+</p>
+
 <p align="center">
   <img src="docs/assets/consumer-messenger-app.png" alt="Sovereign Comms Consumer Messenger PWA" width="900" />
   <br />
-  <em>Consumer Messenger WebApp / Installable PWA (<code>sovereign-comms app</code>): quantum-safe private chat, replay-protected Voice Notes, Off-Grid 51 B LoRa SF12 radio mode, Privacy Shield Safety Numbers, and zero-plaintext server proofs.</em>
+  <em>Local-First Consumer Messenger PWA (<code>sovereign-comms app</code>): native Rust PQ engine, replay-protected Voice Notes, Off-Grid 51 B LoRa SF12 radio mode, Privacy Shield Safety Numbers, and zero-plaintext server proofs.</em>
 </p>
 
 <p align="center">
@@ -48,11 +56,20 @@ Download `sovereign-comms-webapp-v1.1.0-<platform>.zip` (double-click `Sovereign
 ```bash
 cargo build --release -p mesh-comms
 
-# Consumer Messenger WebApp (Installable PWA at http://127.0.0.1:8789/, Admin Console at /console)
+# Mode C — Zero-Trust Multi-User Public SaaS WebApp (0 private keys on server, http://127.0.0.1:8790/)
+./target/release/sovereign-comms saas-relay --bind 0.0.0.0 --port 8790 --pow-bits 10
+
+# Mode A/B — Local-First Consumer Messenger PWA (http://127.0.0.1:8789/, Admin Console at /console)
 ./target/release/sovereign-comms app --port 8789
 
-# Or launch directly into the Tailscale-style Network Control Plane (http://127.0.0.1:8788/)
+# Network Control Plane (http://127.0.0.1:8788/)
 ./target/release/sovereign-comms ui --port 8788
+```
+
+For public HTTPS SaaS deployment behind automatic Let's Encrypt TLS 1.3:
+
+```bash
+DOMAIN=app.yourdomain.com docker compose -f deploy/comms/docker-compose.saas.yml up -d
 ```
 
 Open **http://127.0.0.1:8788/** in your browser. The binary launches a local TLS 1.3 Blind PQ Relay automatically, provisions demo devices, and lets you inspect encrypted wire payloads, verify 60-digit Safety Numbers, test 20 ms voice replay rejection and `51 B` LoRa SCHC tile fragmentation, and view live Prometheus `/metrics`.

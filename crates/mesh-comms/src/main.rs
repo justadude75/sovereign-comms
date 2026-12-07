@@ -15,8 +15,8 @@ use mesh_comms::{
     DeviceIdentitySecret, GeneratedTlsPki, MEDIA_PAD_BLOCK, MessageKind, PqRatchetSession,
     RelayClient, RelayConfig, RelayEnvelope, TEXT_PAD_BLOCK, VoicePayload, compute_safety_number,
     fragment_for_lora_schc, load_client_config_pem, load_server_config_pem, open_voice_frame,
-    reassemble_from_lora_schc, seal_voice_frame, serve_comms_app, serve_comms_ui,
-    spawn_blind_relay, spawn_blind_relay_with_config,
+    reassemble_from_lora_schc, seal_voice_frame, serve_blind_saas_webapp, serve_comms_app,
+    serve_comms_ui, spawn_blind_relay, spawn_blind_relay_with_config,
 };
 use std::fs;
 use std::io::{Read, Write};
@@ -40,6 +40,19 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Launch Mode C: 100% Blind Zero-Trust Public SaaS WebApp & SSE Ciphertext Relay (0 private keys on server).
+    SaasRelay {
+        #[arg(long, default_value = "0.0.0.0")]
+        bind: String,
+        #[arg(long, default_value_t = 8790)]
+        port: u16,
+        /// SHA-256 Hashcash PoW leading zero bits (`8..14` for public internet).
+        #[arg(long, default_value_t = 10)]
+        pow_bits: u8,
+        /// Per-IP sliding 60-second request cap (`0` = unlimited).
+        #[arg(long, default_value_t = 180)]
+        rate_limit: u32,
+    },
     /// Launch the Consumer Messenger PWA WebApp + local TLS 1.3 Blind PQ Relay.
     App {
         /// Bind IP (`127.0.0.1` for local desktop, `0.0.0.0` for LAN/Tailnet/VPS multi-user).
@@ -395,6 +408,12 @@ fn run_verify_comms() -> Result<()> {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.cmd {
+        Command::SaasRelay {
+            bind,
+            port,
+            pow_bits,
+            rate_limit,
+        } => serve_blind_saas_webapp(&bind, port, pow_bits, rate_limit),
         Command::App {
             bind,
             port,

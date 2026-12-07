@@ -11,6 +11,7 @@
 
 pub mod identity;
 pub mod relay;
+pub mod saas_relay;
 pub mod session;
 pub mod telecom;
 pub mod tls;
@@ -18,6 +19,7 @@ pub mod ui;
 
 pub use identity::*;
 pub use relay::*;
+pub use saas_relay::*;
 pub use session::*;
 pub use telecom::*;
 pub use tls::*;

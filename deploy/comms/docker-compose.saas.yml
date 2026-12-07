@@ -1,0 +1,57 @@
+# Mode C: Zero-Trust Public SaaS Consumer WebApp + Automatic Let's Encrypt HTTPS
+#
+# Launch on any public VPS / cloud VM:
+#   DOMAIN=app.yourdomain.com docker compose -f docker-compose.saas.yml up -d
+#
+# Cryptographic guarantee:
+#   - 0 private keys on server (generated strictly inside each user's browser)
+#   - 0 plaintext on server (ML-KEM-768 + Ascon-AEAD128 runs 100% client-side)
+#   - Signed ECDSA P-256 drain-on-fetch + SHA-256 Hashcash PoW + per-IP rate limiting
+
+services:
+  saas-relay:
+    build:
+      context: ../..
+      dockerfile: deploy/comms/Dockerfile
+    command:
+      - "saas-relay"
+      - "--bind"
+      - "0.0.0.0"
+      - "--port"
+      - "8790"
+      - "--pow-bits"
+      - "${SAAS_POW_BITS:-12}"
+      - "--rate-limit"
+      - "${SAAS_RATE_LIMIT:-180}"
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    expose:
+      - "8790"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8790/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    depends_on:
+      - saas-relay
+    environment:
+      - DOMAIN=${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.saas:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
