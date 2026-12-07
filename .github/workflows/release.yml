@@ -112,13 +112,17 @@ jobs:
       - name: Generate SHA256SUMS.txt
         working-directory: artifacts
         run: sha256sum * > SHA256SUMS.txt
-      - name: Create GitHub Release
+      - name: Create or Update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES_FILE="RELEASE_NOTES_${GITHUB_REF_NAME}.md"
-          if [ -f "$NOTES_FILE" ]; then
-            gh release create "$GITHUB_REF_NAME" artifacts/* --title "Sovereign Comms & Edge SDK $GITHUB_REF_NAME" --notes-file "$NOTES_FILE"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" artifacts/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" artifacts/* --title "Sovereign Comms & Edge SDK $GITHUB_REF_NAME" --generate-notes
+            NOTES_FILE="RELEASE_NOTES_${GITHUB_REF_NAME}.md"
+            if [ -f "$NOTES_FILE" ]; then
+              gh release create "$GITHUB_REF_NAME" artifacts/* --title "Sovereign Comms & Edge SDK $GITHUB_REF_NAME" --notes-file "$NOTES_FILE"
+            else
+              gh release create "$GITHUB_REF_NAME" artifacts/* --title "Sovereign Comms & Edge SDK $GITHUB_REF_NAME" --generate-notes
+            fi
           fi

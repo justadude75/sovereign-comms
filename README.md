@@ -1,49 +1,52 @@
-﻿# Sovereign Mesh Edge & Sovereign Comms (`v1.1.0`)
+﻿<div align="center">
 
-[![Release](https://img.shields.io/badge/release-v1.1.0-2563eb.svg)](https://github.com/justadude75/sovereign-comms/releases/tag/v1.1.0)
-[![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-059669.svg)](LICENSE)
-[![Crypto](https://img.shields.io/badge/PQC-FIPS%20203%20%2B%20FIPS%20204%20%2B%20SP%20800--232-111827.svg)](#cryptographic-primitives)
-[![Transport](https://img.shields.io/badge/transport-TLS%201.3%20%2B%20LoRa%20SF12%20SCHC-059669.svg)](#public-internet-deployment)
+# Sovereign Comms & Edge SDK
 
-**Open-standard post-quantum communications, zero-plaintext blind relaying, and ultra-compact constrained-radio edge cryptography â€” permissively licensed (`MIT OR Apache-2.0`) for mass adoption.**
+**Post-quantum end-to-end encrypted messaging, zero-plaintext blind relaying, and constrained-radio cryptography in a single Rust binary and C11 SDK.**
 
----
+[![CI](https://github.com/justadude75/sovereign-comms/actions/workflows/ci.yml/badge.svg)](https://github.com/justadude75/sovereign-comms/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/justadude75/sovereign-comms?color=2563eb)](https://github.com/justadude75/sovereign-comms/releases/tag/v1.1.0)
+[![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-059669.svg)](LICENSE-MIT)
+[![Rust](https://img.shields.io/badge/rust-edition%202024-111827.svg)](Cargo.toml)
 
-## Why This Exists
+[Quick Start](#quick-start) · [Architecture](docs/ARCHITECTURE.md) · [Cryptography](docs/CRYPTOGRAPHY.md) · [Threat Model](docs/THREAT_MODEL.md) · [Edge SDK](docs/EDGE_SDK.md) · [Operations Runbook](deploy/comms/PUBLIC_LAUNCH_RUNBOOK.md)
 
-Modern messaging, voice, and IoT/radio stacks still rely on classical key exchange vulnerable to *Harvest Now, Decrypt Later* attacks, phone-number/email metadata graphs, or bloated wire formats that cannot traverse LoRaWAN SF12 (`51 B` MTU) or satellite links.
-
-This repository delivers two battle-tested, zero-dependency Rust + C11 building blocks ready for immediate public deployment:
-
-1. **Sovereign Comms (`sovereign-comms`)** â€” A single-binary **Post-Quantum Consumer Messaging & Telecom Suite** with:
-   - An embedded **Tailscale-style Local Control Plane UI** (`sovereign-comms ui`)
-   - A public-internet hardened **Blind PQ Relay** (native **TLS 1.3**, Hybrid PQ **Authenticated Mailbox Fetch**, adaptive **BLAKE3 Hashcash Proof-of-Work**, per-IP sliding-window **Rate Limiting**, zero-content mobile push wakeups, and zero-PII `/healthz` + Prometheus `/metrics`)
-   - 1-RTT **NIST FIPS 203 `ML-KEM-768`** handshakes, **Post-Compromise Security (PCS)** live rekeying, 60-digit **Safety Numbers**, fixed `256 B` / `1024 B` traffic padding, indistinguishable cover dummies, replay-protected **20 ms encrypted voice frames**, and **`51 B` RFC 9011 LoRa SF12 SCHC** radio framing.
-2. **Sovereign Mesh Edge SDK (`mesh-edge` + `mesh-proto`)** â€” A zero-bloat Tier-0 cryptographic emitter (`Rust`, `C99/C11` FFI `cdylib`/`staticlib`, and zero-dependency `Python ctypes`) emitting:
-   - **`48 B` fixed Track 2 PASTA-3 frames** (fits inside a single LoRaWAN SF12 `51 B` payload!)
-   - **`<= 124 B` Track 1 Ascon-AEAD128 + Ed25519 frames** (single LoRa SF7 packet or RFC 9011 `51 B` SCHC tiles)
+</div>
 
 ---
 
-## 30-Second Quick Start
+## Overview
 
-### A. Launch Sovereign Comms (Tailscale-Style Control Plane + TLS 1.3 Blind Relay)
+Sovereign Comms is an open-standard, permissively licensed (`MIT OR Apache-2.0`) communications and edge cryptography toolkit built on NIST-standardized post-quantum primitives:
 
-Download `sovereign-mesh-comms-v1.1.0-<platform>.zip` from [Releases](https://github.com/justadude75/sovereign-comms/releases/tag/v1.1.0), or build from source:
+- **NIST FIPS 203 `ML-KEM-768`** for 1-RTT post-quantum key agreement and on-demand Post-Compromise Security (PCS) re-keying.
+- **Hybrid `Ed25519 + NIST FIPS 204 ML-DSA-65`** fail-closed signatures for device identities, signed pre-key bundles, and authenticated mailbox drains.
+- **NIST SP 800-232 `Ascon-AEAD128`** forward-secret ratchets with immediate key zeroization (`ZeroizeOnDrop`), fixed-size `256 B` / `1024 B` block padding, and wire-indistinguishable cover frames.
+- **Zero-Plaintext Blind PQ Relay** over native **TLS 1.3** (`rustls` + `ring`) with opaque 32-byte BLAKE3 mailboxes (no phone numbers or email addresses), adaptive **BLAKE3 Hashcash Proof-of-Work**, per-IP sliding-window rate limiting, zero-content push wakeup hooks, and zero-PII `/healthz` + Prometheus `/metrics`.
+- **Constrained Radio & Voice** support for replay-protected 20 ms encrypted voice frames and **RFC 9011 `51 B` LoRaWAN SF12 / satellite SCHC** fragmentation alongside a standalone **C99/C11 & Python Edge SDK** (`48 B` PASTA-3 / `124 B` Ascon).
+
+<p align="center">
+  <img src="docs/assets/devices-console.png" alt="Sovereign Comms Devices Console" width="900" />
+  <br />
+  <em>Embedded local Control Plane (<code>sovereign-comms ui</code>): MagicPQ addresses, opaque 32-byte BLAKE3 mailboxes, signed FIPS 203/204 identities, and live Blind Relay telemetry.</em>
+</p>
+
+---
+
+## Quick Start
+
+### 1. Run the Local Control Plane (Zero External Dependencies)
+
+Download the prebuilt archive from [Releases](https://github.com/justadude75/sovereign-comms/releases/tag/v1.1.0), or build from source:
 
 ```bash
 cargo build --release -p mesh-comms
 ./target/release/sovereign-comms ui --port 8788
 ```
 
-Open **http://127.0.0.1:8788/** to:
-- Provision Post-Quantum devices (`MagicPQ` addresses + opaque 32-byte BLAKE3 mailboxes â€” zero phone numbers or emails)
-- Verify **60-digit Safety Numbers** in the slide-over Device Inspector
-- Exchange E2E encrypted messages with **PCS ML-KEM-768 rekeying**, cover traffic, and a live **"What the Blind Relay Saw"** wire inspector proving `0 bytes` of plaintext exposure
-- Test real-time **20 ms encrypted voice frames** (with replay rejection) and **`51 B` LoRa SF12 SCHC** tile fragmentation (with out-of-order reassembly & 1-bit tamper refusal)
-- Inspect live **Prometheus `/metrics`** and run the **10-Gate Public Launch Qualification**
+Open **http://127.0.0.1:8788/** in your browser. The binary launches a local TLS 1.3 Blind PQ Relay automatically, provisions demo devices, and lets you inspect encrypted wire payloads, verify 60-digit Safety Numbers, test 20 ms voice replay rejection and `51 B` LoRa SCHC tile fragmentation, and view live Prometheus `/metrics`.
 
-### B. Verify All 10 Cryptographic & Public-Launch Gates
+### 2. Verify All 10 Cryptographic & Public-Launch Gates
 
 ```bash
 ./target/release/sovereign-comms verify-comms
@@ -62,66 +65,84 @@ Open **http://127.0.0.1:8788/** to:
 [10/10] Per-IP Sliding-Window Rate Limiting + /healthz & Prometheus /metrics PASSED
 ```
 
+<p align="center">
+  <img src="docs/assets/public-launch-qualification.png" alt="10-Gate Public Launch Qualification Dashboard" width="900" />
+  <br />
+  <em>Live 10-gate public-launch verification, TLS 1.3 transport status, authenticated mailbox fetch enforcement, and zero-PII Prometheus observability.</em>
+</p>
+
+### 3. Deploy a Public-Internet Blind PQ Relay
+
+```bash
+# Option A: Using Let's Encrypt / ACME PEM certificates
+sovereign-comms relay \
+  --bind 0.0.0.0:29443 \
+  --tls-cert /etc/letsencrypt/live/relay.example.com/fullchain.pem \
+  --tls-key /etc/letsencrypt/live/relay.example.com/privkey.pem \
+  --pow-bits 14 \
+  --rate-limit 120 \
+  --metrics-bind 127.0.0.1:29090
+
+# Option B: Generate pure-Rust Ed25519 X.509 v3 PEM certificates for private/staging PKI
+sovereign-comms tls-init --out-dir ./certs --dns relay.example.com --ip 127.0.0.1
+```
+
+Production container and orchestration manifests are included under [`deploy/comms/`](deploy/comms/):
+- **Docker Compose:** [`deploy/comms/docker-compose.yml`](deploy/comms/docker-compose.yml) (non-root `UID 10001`, read-only rootfs, `cap_drop: [ALL]`)
+- **Kubernetes:** [`deploy/comms/k8s-comms-relay.yaml`](deploy/comms/k8s-comms-relay.yaml) (`Deployment`, `HPA`, `PodDisruptionBudget`, strict `NetworkPolicy`, `/healthz` probes)
+- **Linux `systemd`:** [`deploy/comms/sovereign-comms.service`](deploy/comms/sovereign-comms.service)
+- **Operations Runbook:** [`deploy/comms/PUBLIC_LAUNCH_RUNBOOK.md`](deploy/comms/PUBLIC_LAUNCH_RUNBOOK.md)
+
 ---
 
-## Architecture
+## System Architecture
 
 ```mermaid
 flowchart LR
-  A["Device A (iOS / Desktop / LoRa)"] -->|"TLS 1.3 + 256B/1024B Ascon-AEAD128 + PoW"| R["Blind PQ Relay (Zero Plaintext)"]
-  R -->|"Hybrid PQ Auth Fetch (Drain-on-Fetch)"| B["Device B (GrapheneOS / Desktop / Radio)"]
-  A -.->|"Off-Grid 51B RFC-9011 SCHC Tiles"| B
-  R -->|"Zero-PII /healthz & /metrics"| P["Prometheus / Alerts"]
+  A["Device A (Mobile / Desktop / Radio)"] -->|"TLS 1.3 + 256B/1024B Ascon-AEAD128 + PoW"| R["Blind PQ Relay (Zero Plaintext)"]
+  R -->|"Hybrid PQ Auth Fetch (Drain-on-Fetch)"| B["Device B (Mobile / Desktop / Radio)"]
+  A -.->|"Denied-Link 51B RFC-9011 SCHC Tiles"| B
+  R -->|"Zero-PII /healthz & /metrics"| P["Prometheus"]
   R -.->|"Zero-Content Wakeup Hook"| W["APNs / FCM / UnifiedPush"]
 ```
 
+For wire layouts, handshake transcripts, and state machines, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ---
 
-## Cryptographic Primitives
+## Workspace Layout
 
-| Layer | Primitive | Standard / Property |
+| Path | Description | License |
 | --- | --- | --- |
-| **Post-Quantum KEM** | Exact `ML-KEM-768` (`1,184 B` ek, `1,088 B` ct) | **NIST FIPS 203** (`SHA3-256`, `SHA3-512`, `SHAKE128/256`, constant-time FO implicit rejection) |
-| **Hybrid Signatures** | `Ed25519 + ML-DSA-65` (fail-closed dual verify) | **RFC 8032 + NIST FIPS 204** |
-| **Authenticated Encryption** | `Ascon-AEAD128` + BLAKE3 symmetric chain ratchet | **NIST SP 800-232** Â· `ZeroizeOnDrop` Â· fixed `256 B` / `1024 B` padding |
-| **Transport Security** | Native `TLS 1.3` only (`rustls 0.23` + `ring`) | Let's Encrypt PEMs or built-in pure-Rust Ed25519 X.509 v3 (`tls-init`) |
-| **Abuse & Drain Defense** | Hybrid PQ `Fetch` Auth + BLAKE3 Hashcash PoW + Per-IP Rate Limits | Zero-CAPTCHA spam defense; unauthorized mailbox drains refused fail-closed |
-| **Constrained Radio** | `48 B` PASTA-3 + `<= 51 B` SCHC tile fragmentation | **RFC 9011** LoRaWAN SF12 / satellite compatible |
+| [`crates/mesh-proto`](crates/mesh-proto) | NIST FIPS 203 `ML-KEM-768`, Hybrid `Ed25519 + FIPS 204 ML-DSA-65`, NIST SP 800-232 `Ascon-AEAD128`, sensor-side symmetric PASTA-3, wire framing, traffic shaping | `MIT OR Apache-2.0` |
+| [`crates/mesh-edge`](crates/mesh-edge) | Tier-0 constrained edge SDK (`48 B` PASTA-3, `124 B` Ascon, `51 B` LoRa SF12 SCHC) exporting `cdylib`, `staticlib`, and [`sovereign_mesh_edge.h`](crates/mesh-edge/include/sovereign_mesh_edge.h) | `MIT OR Apache-2.0` |
+| [`crates/mesh-comms`](crates/mesh-comms) | Sovereign Comms library, CLI, embedded Control Plane UI, native TLS 1.3 Blind PQ Relay, and 10-gate verifier | `MIT OR Apache-2.0` |
+| [`bindings/c`](bindings/c) | C99/C11 edge sensor example, `CMakeLists.txt`, and `pkg-config` manifest | `MIT OR Apache-2.0` |
+| [`bindings/python`](bindings/python) | Zero-dependency Python `ctypes` wrapper (`sovereign-mesh-edge`) for `libmesh_edge` | `MIT OR Apache-2.0` |
+| [`deploy/comms`](deploy/comms) | Production `Dockerfile`, `docker-compose.yml`, Kubernetes manifests, `systemd` unit, and launch runbook | `MIT OR Apache-2.0` |
 
 ---
 
-## Public-Internet Deployment
+## Documentation
 
-Production manifests and runbook live in [deploy/comms/](deploy/comms/):
-- **Single Binary (Let's Encrypt TLS 1.3):**
-  ```bash
-  sovereign-comms relay \
-    --bind 0.0.0.0:29443 \
-    --tls-cert /etc/letsencrypt/live/relay.example.com/fullchain.pem \
-    --tls-key /etc/letsencrypt/live/relay.example.com/privkey.pem \
-    --pow-bits 14 --rate-limit 120 --metrics-bind 127.0.0.1:29090
-  ```
-- **Docker Compose:** `cd deploy/comms && docker compose up -d` ([docker-compose.yml](deploy/comms/docker-compose.yml))
-- **Kubernetes (HPA, PDB, NetworkPolicy, non-root seccomp):** `kubectl apply -f deploy/comms/k8s-comms-relay.yaml` ([k8s-comms-relay.yaml](deploy/comms/k8s-comms-relay.yaml))
-- **Bare-Metal Linux (`systemd`):** [sovereign-comms.service](deploy/comms/sovereign-comms.service)
-- **Operator Runbook:** [PUBLIC_LAUNCH_RUNBOOK.md](deploy/comms/PUBLIC_LAUNCH_RUNBOOK.md)
-
----
-
-## Workspace Crates & Bindings
-
-- [`crates/mesh-proto`](crates/mesh-proto) â€” Wire schemas, NIST FIPS 203 `ML-KEM-768`, Hybrid `Ed25519 + FIPS 204 ML-DSA-65`, NIST SP 800-232 `Ascon-AEAD128`, sensor-side symmetric PASTA-3, traffic shaping.
-- [`crates/mesh-edge`](crates/mesh-edge) â€” Tier-0 LoRa/Edge SDK (`rlib` + `cdylib` + `staticlib` + [`include/sovereign_mesh_edge.h`](crates/mesh-edge/include/sovereign_mesh_edge.h)).
-- [`crates/mesh-comms`](crates/mesh-comms) â€” Sovereign Comms library, CLI, Tailscale-style Control Plane UI, and public-internet Blind PQ Relay.
-- [`bindings/c`](bindings/c) & [`bindings/python`](bindings/python) â€” C99/C11 CMake/pkg-config examples and zero-dependency Python `ctypes` bindings.
+- [Architecture & Wire Protocol (`SCR2`, 1-RTT Handshake, SCHC)](docs/ARCHITECTURE.md)
+- [Cryptographic Specification (FIPS 203, FIPS 204, SP 800-232, Domain Separators)](docs/CRYPTOGRAPHY.md)
+- [Threat Model & Security Boundaries](docs/THREAT_MODEL.md)
+- [Tier-0 Edge SDK Guide (C11, Python, LoRa SF12)](docs/EDGE_SDK.md)
+- [Public-Internet Operations Runbook](deploy/comms/PUBLIC_LAUNCH_RUNBOOK.md)
+- [Security Policy & Vulnerability Reporting](SECURITY.md)
+- [Changelog](CHANGELOG.md) & [Contributing](CONTRIBUTING.md)
 
 ---
 
 ## Enterprise Extensions
 
-This repository publishes the complete open-standard Tier 1 edge protocol, post-quantum cryptography primitives, and public consumer communications suite under dual `MIT OR Apache-2.0`. Organizations requiring managed multi-party cryptographic clean rooms, verifiable threshold custody, differential-privacy governance, or HSM/KMS integration can contact the maintainers for commercial licensing.
+This repository publishes the complete open-standard protocol, edge SDK, and public post-quantum communications suite under dual `MIT OR Apache-2.0`. Organizations needing managed multi-party cryptographic clean rooms, verifiable threshold custody, differential-privacy governance, or external HSM/KMS integration may contact the maintainers regarding commercial extensions.
 
 ## License
 
-Dual-licensed under **MIT** or **Apache-2.0** at your option. See [LICENSE](LICENSE).
+Dual-licensed under either of:
+- **Apache License, Version 2.0** ([LICENSE-APACHE](LICENSE-APACHE))
+- **MIT License** ([LICENSE-MIT](LICENSE-MIT))
 
+at your option. Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work shall be dual-licensed as above, without any additional terms or conditions.
