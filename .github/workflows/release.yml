@@ -50,7 +50,22 @@ jobs:
           if [ "${{ runner.os }}" = "macOS" ]; then LIB_EXT="dylib"; fi
           mkdir -p dist/_stage
 
-          # 1. Sovereign Comms bundle
+          # 1. Consumer Messenger WebApp bundle (installable PWA + desktop launcher)
+          WEB="sovereign-comms-webapp-v${VERSION}-${TARGET}"
+          mkdir -p "dist/_stage/${WEB}/bin"
+          cp target/release/sovereign-comms "dist/_stage/${WEB}/bin/"
+          cp LICENSE-MIT LICENSE-APACHE "dist/_stage/${WEB}/"
+          cat > "dist/_stage/${WEB}/launch-webapp.sh" << 'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+DIR="$(cd "$(dirname "$0")" && pwd)"
+PORT="${1:-8789}"
+exec "${DIR}/bin/sovereign-comms" app --port "${PORT}" --dir "${DIR}/data/comms-app"
+EOF
+          chmod +x "dist/_stage/${WEB}/launch-webapp.sh"
+          tar -C dist/_stage -czf "dist/${WEB}.tar.gz" "${WEB}"
+
+          # 2. Sovereign Comms full developer/operator bundle
           COMMS="sovereign-mesh-comms-v${VERSION}-${TARGET}"
           mkdir -p "dist/_stage/${COMMS}/bin" "dist/_stage/${COMMS}/crates" "dist/_stage/${COMMS}/deploy"
           cp target/release/sovereign-comms "dist/_stage/${COMMS}/bin/"
@@ -75,6 +90,12 @@ jobs:
           $Version = "${{ github.ref_name }}".TrimStart("v")
           $Target = "${{ matrix.target }}"
           New-Item -ItemType Directory -Force -Path dist\_stage | Out-Null
+
+          $Web = "sovereign-comms-webapp-v$Version-$Target"
+          New-Item -ItemType Directory -Force -Path "dist\_stage\$Web\bin" | Out-Null
+          Copy-Item target\release\sovereign-comms.exe "dist\_stage\$Web\bin\"
+          Copy-Item LICENSE-MIT, LICENSE-APACHE "dist\_stage\$Web\"
+          Compress-Archive -Path "dist\_stage\$Web" -DestinationPath "dist\$Web.zip" -CompressionLevel Optimal
 
           $Comms = "sovereign-mesh-comms-v$Version-$Target"
           New-Item -ItemType Directory -Force -Path "dist\_stage\$Comms\bin", "dist\_stage\$Comms\crates", "dist\_stage\$Comms\deploy" | Out-Null

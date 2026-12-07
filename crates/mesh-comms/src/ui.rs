@@ -30,6 +30,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 const INDEX_HTML: &str = include_str!("../ui/index.html");
+const APP_HTML: &str = include_str!("../ui/app.html");
+const APP_ICON_SVG: &str = include_str!("../ui/icon.svg");
+const APP_MANIFEST: &str = include_str!("../ui/manifest.webmanifest");
+const APP_SW_JS: &str = include_str!("../ui/sw.js");
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct AclPolicy {
@@ -1072,7 +1076,7 @@ fn write_json(stream: TcpStream, status: &str, val: &serde_json::Value) {
     write_http(stream, status, "application/json; charset=utf-8", &body);
 }
 
-fn handle_http_conn(stream: TcpStream, state: Arc<Mutex<UiState>>) {
+fn handle_http_conn(stream: TcpStream, state: Arc<Mutex<UiState>>, consumer_default: bool) {
     let Ok(cloned) = stream.try_clone() else { return };
     let mut reader = BufReader::new(cloned);
     let mut request_line = String::new();
@@ -1112,7 +1116,33 @@ fn handle_http_conn(stream: TcpStream, state: Arc<Mutex<UiState>>) {
 
     match (method, path) {
         ("GET", "/") | ("GET", "/index.html") => {
+            let html = if consumer_default { APP_HTML } else { INDEX_HTML };
+            write_http(stream, "200 OK", "text/html; charset=utf-8", html.as_bytes());
+        }
+        ("GET", "/app") => {
+            write_http(stream, "200 OK", "text/html; charset=utf-8", APP_HTML.as_bytes());
+        }
+        ("GET", "/console") => {
             write_http(stream, "200 OK", "text/html; charset=utf-8", INDEX_HTML.as_bytes());
+        }
+        ("GET", "/manifest.webmanifest") => {
+            write_http(
+                stream,
+                "200 OK",
+                "application/manifest+json; charset=utf-8",
+                APP_MANIFEST.as_bytes(),
+            );
+        }
+        ("GET", "/icon.svg") => {
+            write_http(stream, "200 OK", "image/svg+xml", APP_ICON_SVG.as_bytes());
+        }
+        ("GET", "/sw.js") => {
+            write_http(
+                stream,
+                "200 OK",
+                "application/javascript; charset=utf-8",
+                APP_SW_JS.as_bytes(),
+            );
         }
         ("GET", "/api/state") => {
             let snap = state.lock().unwrap().snapshot();
@@ -1336,6 +1366,28 @@ pub fn serve_comms_ui(
     passphrase: String,
     seed_demo: bool,
 ) -> Result<()> {
+    serve_comms_web(port, external_relay, data_dir, passphrase, seed_demo, false)
+}
+
+/// Launch the Consumer Messenger PWA WebApp (`/` = Messenger PWA, `/console` = Network Control Plane).
+pub fn serve_comms_app(
+    port: u16,
+    external_relay: Option<String>,
+    data_dir: PathBuf,
+    passphrase: String,
+    seed_demo: bool,
+) -> Result<()> {
+    serve_comms_web(port, external_relay, data_dir, passphrase, seed_demo, true)
+}
+
+fn serve_comms_web(
+    port: u16,
+    external_relay: Option<String>,
+    data_dir: PathBuf,
+    passphrase: String,
+    seed_demo: bool,
+    consumer_default: bool,
+) -> Result<()> {
     let shutdown = Arc::new(AtomicBool::new(false));
     let (relay_addr, metrics_addr, tls_client_cfg, pow_bits) = match external_relay {
         Some(addr) => (addr, None, None, 0),
@@ -1390,8 +1442,17 @@ pub fn serve_comms_ui(
     let listener = TcpListener::bind(("127.0.0.1", port))?;
     let bound = listener.local_addr()?;
     println!("==================================================================");
-    println!("  Sovereign Comms v{} — Public-Launch PQ Control Plane & UI", env!("CARGO_PKG_VERSION"));
-    println!("  Web Console  : http://127.0.0.1:{}", bound.port());
+    println!(
+        "  Sovereign Comms v{} — {}",
+        env!("CARGO_PKG_VERSION"),
+        if consumer_default {
+            "Consumer Messenger PWA & TLS 1.3 Relay"
+        } else {
+            "Public-Launch PQ Control Plane & UI"
+        }
+    );
+    println!("  Consumer App : http://127.0.0.1:{}/app", bound.port());
+    println!("  Admin Console: http://127.0.0.1:{}/console", bound.port());
     println!(
         "  Blind Relay  : {} (TLS 1.3 + AuthFetch + PoW={}b)",
         relay_addr, pow_bits
@@ -1404,7 +1465,7 @@ pub fn serve_comms_ui(
 
     for conn in listener.incoming().flatten() {
         let st = state.clone();
-        thread::spawn(move || handle_http_conn(conn, st));
+        thread::spawn(move || handle_http_conn(conn, st, consumer_default));
     }
     shutdown.store(true, Ordering::Relaxed);
     Ok(())

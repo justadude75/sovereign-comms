@@ -15,8 +15,8 @@ use mesh_comms::{
     DeviceIdentitySecret, GeneratedTlsPki, MEDIA_PAD_BLOCK, MessageKind, PqRatchetSession,
     RelayClient, RelayConfig, RelayEnvelope, TEXT_PAD_BLOCK, VoicePayload, compute_safety_number,
     fragment_for_lora_schc, load_client_config_pem, load_server_config_pem, open_voice_frame,
-    reassemble_from_lora_schc, seal_voice_frame, serve_comms_ui, spawn_blind_relay,
-    spawn_blind_relay_with_config,
+    reassemble_from_lora_schc, seal_voice_frame, serve_comms_app, serve_comms_ui,
+    spawn_blind_relay, spawn_blind_relay_with_config,
 };
 use std::fs;
 use std::io::{Read, Write};
@@ -40,6 +40,21 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Launch the Consumer Messenger PWA WebApp + local TLS 1.3 Blind PQ Relay.
+    App {
+        #[arg(long, default_value_t = 8789)]
+        port: u16,
+        /// Optional external Blind Relay address (if omitted, starts an embedded TLS 1.3 Blind Relay).
+        #[arg(long)]
+        relay: Option<String>,
+        #[arg(long, default_value = "data/comms-app")]
+        dir: PathBuf,
+        #[arg(long, default_value = "dev-passphrase")]
+        passphrase: String,
+        /// Start with an empty contact list instead of pre-seeding 3 demo contacts.
+        #[arg(long, default_value_t = false)]
+        clean: bool,
+    },
     /// Launch the embedded Tailscale-style Web Control Plane + local TLS 1.3 Blind PQ Relay.
     Ui {
         #[arg(long, default_value_t = 8788)]
@@ -375,6 +390,13 @@ fn run_verify_comms() -> Result<()> {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.cmd {
+        Command::App {
+            port,
+            relay,
+            dir,
+            passphrase,
+            clean,
+        } => serve_comms_app(port, relay, dir, passphrase, !clean),
         Command::Ui {
             port,
             relay,

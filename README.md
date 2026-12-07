@@ -26,21 +26,32 @@ Sovereign Comms is an open-standard, permissively licensed (`MIT OR Apache-2.0`)
 - **Constrained Radio & Voice** support for replay-protected 20 ms encrypted voice frames and **RFC 9011 `51 B` LoRaWAN SF12 / satellite SCHC** fragmentation alongside a standalone **C99/C11 & Python Edge SDK** (`48 B` PASTA-3 / `124 B` Ascon).
 
 <p align="center">
+  <img src="docs/assets/consumer-messenger-app.png" alt="Sovereign Comms Consumer Messenger PWA" width="900" />
+  <br />
+  <em>Consumer Messenger WebApp / Installable PWA (<code>sovereign-comms app</code>): quantum-safe private chat, replay-protected Voice Notes, Off-Grid 51 B LoRa SF12 radio mode, Privacy Shield Safety Numbers, and zero-plaintext server proofs.</em>
+</p>
+
+<p align="center">
   <img src="docs/assets/devices-console.png" alt="Sovereign Comms Devices Console" width="900" />
   <br />
-  <em>Embedded local Control Plane (<code>sovereign-comms ui</code>): MagicPQ addresses, opaque 32-byte BLAKE3 mailboxes, signed FIPS 203/204 identities, and live Blind Relay telemetry.</em>
+  <em>Embedded Network Control Plane (<code>sovereign-comms ui</code> / <code>/console</code>): MagicPQ addresses, opaque 32-byte BLAKE3 mailboxes, signed FIPS 203/204 identities, and live Blind Relay telemetry.</em>
 </p>
 
 ---
 
 ## Quick Start
 
-### 1. Run the Local Control Plane (Zero External Dependencies)
+### 1. Run the Consumer Messenger WebApp or Network Console (Zero External Dependencies)
 
-Download the prebuilt archive from [Releases](https://github.com/justadude75/sovereign-comms/releases/tag/v1.1.0), or build from source:
+Download `sovereign-comms-webapp-v1.1.0-<platform>.zip` (double-click `Sovereign-Comms-App.bat` for frameless desktop app mode) from [Releases](https://github.com/justadude75/sovereign-comms/releases/tag/v1.1.0), or build from source:
 
 ```bash
 cargo build --release -p mesh-comms
+
+# Consumer Messenger WebApp (Installable PWA at http://127.0.0.1:8789/, Admin Console at /console)
+./target/release/sovereign-comms app --port 8789
+
+# Or launch directly into the Tailscale-style Network Control Plane (http://127.0.0.1:8788/)
 ./target/release/sovereign-comms ui --port 8788
 ```
 
