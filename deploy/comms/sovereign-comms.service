@@ -1,0 +1,38 @@
+[Unit]
+Description=Sovereign Comms v1.1.0 Public-Internet Blind PQ Relay (TLS 1.3)
+Documentation=https://github.com/sovereign-mesh/sovereign-comms
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+ExecStart=/usr/local/bin/sovereign-comms relay \
+  --bind 0.0.0.0:29443 \
+  --tls-cert /etc/letsencrypt/live/relay.example.com/fullchain.pem \
+  --tls-key /etc/letsencrypt/live/relay.example.com/privkey.pem \
+  --pow-bits 14 \
+  --rate-limit 120 \
+  --metrics-bind 127.0.0.1:29090
+Restart=on-failure
+RestartSec=3s
+
+# Strict Linux kernel sandboxing
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+MemoryMax=512M
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

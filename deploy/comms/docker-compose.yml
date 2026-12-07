@@ -1,0 +1,46 @@
+﻿# Sovereign Comms v1.1.0 â€” Public-Internet Blind PQ Relay Compose Stack
+# Before starting, place Let's Encrypt PEMs (fullchain.pem + privkey.pem) in ./certs,
+# or generate test certs with:
+#   sovereign-comms tls-init --out-dir ./certs --dns relay.example.com --ip 127.0.0.1
+#   cp ./certs/server.crt ./certs/fullchain.pem && cp ./certs/server.key ./certs/privkey.pem
+
+services:
+  sovereign-comms-relay:
+    build:
+      context: ../..
+      dockerfile: deploy/comms/Dockerfile
+    image: sovereign-comms-relay:1.1.0
+    container_name: sovereign-comms-relay
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      # Public TLS 1.3 Blind PQ Relay endpoint
+      - "29443:29443"
+      # Private localhost-only health & zero-PII Prometheus metrics
+      - "127.0.0.1:29090:29090"
+    volumes:
+      - ./certs:/etc/sovereign-comms/certs:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 512M
+    command:
+      - relay
+      - --bind
+      - 0.0.0.0:29443
+      - --tls-cert
+      - /etc/sovereign-comms/certs/fullchain.pem
+      - --tls-key
+      - /etc/sovereign-comms/certs/privkey.pem
+      - --pow-bits
+      - "14"
+      - --rate-limit
+      - "120"
+      - --metrics-bind
+      - 0.0.0.0:29090
+

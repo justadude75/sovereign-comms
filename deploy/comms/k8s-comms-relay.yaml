@@ -1,0 +1,151 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sovereign-comms
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blind-pq-relay
+  namespace: sovereign-comms
+  labels:
+    app: blind-pq-relay
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: blind-pq-relay
+  template:
+    metadata:
+      labels:
+        app: blind-pq-relay
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "29090"
+        prometheus.io/path: "/metrics"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: relay
+          image: sovereign-comms-relay:1.1.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - relay
+            - --bind=0.0.0.0:29443
+            - --tls-cert=/etc/sovereign-comms/certs/tls.crt
+            - --tls-key=/etc/sovereign-comms/certs/tls.key
+            - --pow-bits=14
+            - --rate-limit=120
+            - --metrics-bind=0.0.0.0:29090
+          ports:
+            - name: tls-relay
+              containerPort: 29443
+              protocol: TCP
+            - name: metrics
+              containerPort: 29090
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "128Mi"
+            limits:
+              cpu: "2000m"
+              memory: "512Mi"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 29090
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 29090
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          volumeMounts:
+            - name: tls-certs
+              mountPath: /etc/sovereign-comms/certs
+              readOnly: true
+      volumes:
+        - name: tls-certs
+          secret:
+            # Provision via cert-manager / Let's Encrypt ACME Issuer
+            secretName: sovereign-comms-relay-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blind-pq-relay
+  namespace: sovereign-comms
+spec:
+  type: LoadBalancer
+  selector:
+    app: blind-pq-relay
+  ports:
+    - name: tls-relay
+      port: 29443
+      targetPort: 29443
+      protocol: TCP
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: blind-pq-relay-pdb
+  namespace: sovereign-comms
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: blind-pq-relay
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: blind-pq-relay-hpa
+  namespace: sovereign-comms
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: blind-pq-relay
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: blind-pq-relay-netpol
+  namespace: sovereign-comms
+spec:
+  podSelector:
+    matchLabels:
+      app: blind-pq-relay
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 29443
+        - protocol: TCP
+          port: 29090
+  egress: []

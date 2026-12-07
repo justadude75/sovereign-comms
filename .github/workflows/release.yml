@@ -1,0 +1,124 @@
+name: Release (Cross-Platform Tier 1 Bundles)
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-bundles:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x86_64
+            ext: tar.gz
+          - os: macos-latest
+            target: darwin-arm64
+            ext: tar.gz
+          - os: windows-latest
+            target: windows-x86_64
+            ext: zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build & verify 10-gate suite
+        shell: bash
+        run: |
+          cargo build --release --workspace
+          cargo test --release --workspace
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            ./target/release/sovereign-comms.exe verify-comms
+          else
+            ./target/release/sovereign-comms verify-comms
+          fi
+
+      - name: Package Tier 1 Comms & Edge bundles (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          TARGET="${{ matrix.target }}"
+          LIB_EXT="so"
+          if [ "${{ runner.os }}" = "macOS" ]; then LIB_EXT="dylib"; fi
+          mkdir -p dist/_stage
+
+          # 1. Sovereign Comms bundle
+          COMMS="sovereign-mesh-comms-v${VERSION}-${TARGET}"
+          mkdir -p "dist/_stage/${COMMS}/bin" "dist/_stage/${COMMS}/crates" "dist/_stage/${COMMS}/deploy"
+          cp target/release/sovereign-comms "dist/_stage/${COMMS}/bin/"
+          cp -R crates/mesh-comms "dist/_stage/${COMMS}/crates/"
+          cp -R deploy/comms/* "dist/_stage/${COMMS}/deploy/"
+          cp LICENSE README.md "dist/_stage/${COMMS}/"
+          tar -C dist/_stage -czf "dist/${COMMS}.tar.gz" "${COMMS}"
+
+          # 2. Sovereign Mesh Edge bundle
+          EDGE="sovereign-mesh-edge-v${VERSION}-${TARGET}"
+          mkdir -p "dist/_stage/${EDGE}/lib" "dist/_stage/${EDGE}/include"
+          cp "target/release/libmesh_edge.${LIB_EXT}" "target/release/libmesh_edge.a" "dist/_stage/${EDGE}/lib/"
+          cp crates/mesh-edge/include/sovereign_mesh_edge.h "dist/_stage/${EDGE}/include/"
+          cp -R bindings/c bindings/python "dist/_stage/${EDGE}/"
+          cp LICENSE "dist/_stage/${EDGE}/"
+          tar -C dist/_stage -czf "dist/${EDGE}.tar.gz" "${EDGE}"
+
+      - name: Package Tier 1 Comms & Edge bundles (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $Version = "${{ github.ref_name }}".TrimStart("v")
+          $Target = "${{ matrix.target }}"
+          New-Item -ItemType Directory -Force -Path dist\_stage | Out-Null
+
+          $Comms = "sovereign-mesh-comms-v$Version-$Target"
+          New-Item -ItemType Directory -Force -Path "dist\_stage\$Comms\bin", "dist\_stage\$Comms\crates", "dist\_stage\$Comms\deploy" | Out-Null
+          Copy-Item target\release\sovereign-comms.exe "dist\_stage\$Comms\bin\"
+          Copy-Item -Recurse crates\mesh-comms "dist\_stage\$Comms\crates\mesh-comms"
+          Copy-Item -Recurse deploy\comms\* "dist\_stage\$Comms\deploy\"
+          Copy-Item LICENSE, README.md "dist\_stage\$Comms\"
+          Compress-Archive -Path "dist\_stage\$Comms" -DestinationPath "dist\$Comms.zip" -CompressionLevel Optimal
+
+          $Edge = "sovereign-mesh-edge-v$Version-$Target"
+          New-Item -ItemType Directory -Force -Path "dist\_stage\$Edge\lib", "dist\_stage\$Edge\include" | Out-Null
+          Copy-Item target\release\mesh_edge.dll, target\release\mesh_edge.lib "dist\_stage\$Edge\lib\"
+          if (Test-Path target\release\mesh_edge.dll.lib) { Copy-Item target\release\mesh_edge.dll.lib "dist\_stage\$Edge\lib\" }
+          Copy-Item crates\mesh-edge\include\sovereign_mesh_edge.h "dist\_stage\$Edge\include\"
+          Copy-Item -Recurse bindings\c, bindings\python "dist\_stage\$Edge\"
+          Copy-Item LICENSE "dist\_stage\$Edge\"
+          Compress-Archive -Path "dist\_stage\$Edge" -DestinationPath "dist\$Edge.zip" -CompressionLevel Optimal
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundles-${{ matrix.target }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+
+  publish-release:
+    needs: build-bundles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Generate SHA256SUMS.txt
+        working-directory: artifacts
+        run: sha256sum * > SHA256SUMS.txt
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES_FILE="RELEASE_NOTES_${GITHUB_REF_NAME}.md"
+          if [ -f "$NOTES_FILE" ]; then
+            gh release create "$GITHUB_REF_NAME" artifacts/* --title "Sovereign Comms & Edge SDK $GITHUB_REF_NAME" --notes-file "$NOTES_FILE"
+          else
+            gh release create "$GITHUB_REF_NAME" artifacts/* --title "Sovereign Comms & Edge SDK $GITHUB_REF_NAME" --generate-notes
+          fi

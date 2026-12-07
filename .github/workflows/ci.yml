@@ -1,0 +1,38 @@
+name: CI (Tier 1 Public Verification)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
+
+jobs:
+  test-and-verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release workspace (zero warnings)
+        run: cargo build --release --workspace
+
+      - name: Run all unit & FFI tests
+        run: cargo test --release --workspace
+
+      - name: Run 10-Gate Public-Internet Launch & PQ Telecom Qualification (Unix)
+        if: runner.os != 'Windows'
+        run: ./target/release/sovereign-comms verify-comms
+
+      - name: Run 10-Gate Public-Internet Launch & PQ Telecom Qualification (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: .\target\release\sovereign-comms.exe verify-comms

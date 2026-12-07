@@ -1,0 +1,11 @@
+﻿/target
+/target-*
+/dist
+/data
+/certs
+**/*.sealed
+**/*.tmp
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
