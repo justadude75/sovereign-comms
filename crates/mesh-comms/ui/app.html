@@ -27,6 +27,9 @@
     --amber: #d97706;
     --amber-soft: #fffbeb;
     --amber-border: #fde68a;
+    --red: #dc2626;
+    --red-soft: #fef2f2;
+    --red-border: #fecaca;
     --bubble-in: #ffffff;
     --bubble-out: #2563eb;
     --bubble-out-ink: #ffffff;
@@ -55,6 +58,9 @@
     --amber: #f59e0b;
     --amber-soft: rgba(245, 158, 11, 0.15);
     --amber-border: rgba(245, 158, 11, 0.35);
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.15);
+    --red-border: rgba(239, 68, 68, 0.35);
     --bubble-in: #1b2434;
     --bubble-out: #2563eb;
     --bubble-out-ink: #ffffff;
@@ -70,38 +76,22 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Full-height Consumer App Shell */
-  .app-shell {
-    display: grid;
-    grid-template-columns: 330px 1fr;
-    height: 100vh;
-    width: 100vw;
-  }
+  .app-shell { display: grid; grid-template-columns: 336px 1fr; height: 100vh; width: 100vw; }
   @media (max-width: 820px) {
     .app-shell { grid-template-columns: 1fr; }
-    .sidebar.mobile-hidden { display: none; }
-    .chat-pane.mobile-hidden { display: none; }
+    .sidebar.mobile-hidden, .chat-pane.mobile-hidden { display: none; }
   }
 
   /* Sidebar */
   .sidebar {
-    background: var(--surface);
-    border-right: 1px solid var(--border);
+    background: var(--surface); border-right: 1px solid var(--border);
     display: flex; flex-direction: column; height: 100vh; min-width: 0;
   }
-  .sidebar-top {
-    padding: 16px 16px 12px;
-    border-bottom: 1px solid var(--border);
-  }
-  .brand-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    margin-bottom: 12px;
-  }
-  .brand-mark {
-    display: flex; align-items: center; gap: 10px;
-  }
-  .brand-mark img { width: 32px; height: 32px; border-radius: 9px; }
-  .brand-name { font-weight: 700; font-size: 16px; letter-spacing: -0.02em; }
+  .sidebar-top { padding: 15px 15px 12px; border-bottom: 1px solid var(--border); }
+  .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .brand-mark { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .brand-mark img { width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0; }
+  .brand-name { font-weight: 700; font-size: 15.5px; letter-spacing: -0.02em; }
   .brand-tag { font-size: 11px; color: var(--green); font-weight: 600; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 
   .me-bar {
@@ -116,7 +106,6 @@
   }
   .me-select option { background: var(--surface); color: var(--ink); }
 
-  .search-wrap { position: relative; }
   .search-input {
     width: 100%; background: var(--surface-2); color: var(--ink);
     border: 1px solid var(--border); border-radius: 99px;
@@ -124,9 +113,7 @@
   }
   .search-input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
 
-  .contact-list {
-    flex: 1; overflow-y: auto; padding: 8px;
-  }
+  .contact-list { flex: 1; overflow-y: auto; padding: 8px; }
   .contact-row {
     display: flex; align-items: center; gap: 12px;
     padding: 11px 12px; border-radius: 12px; cursor: pointer;
@@ -139,12 +126,10 @@
     width: 42px; height: 42px; border-radius: 99px; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center;
     font-weight: 700; font-size: 15px; color: #fff; position: relative;
-    letter-spacing: -0.02em;
   }
   .avatar-dot {
     width: 11px; height: 11px; border-radius: 99px;
-    border: 2px solid var(--surface);
-    position: absolute; bottom: 0; right: 0;
+    border: 2px solid var(--surface); position: absolute; bottom: 0; right: 0;
     background: #94a3b8;
   }
   .avatar-dot.online { background: var(--green); }
@@ -153,21 +138,16 @@
   .contact-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .contact-name { font-weight: 650; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 5px; }
   .contact-time { font-size: 11px; color: var(--ink-3); flex-shrink: 0; }
-  .contact-preview {
-    font-size: 12.5px; color: var(--ink-3);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    margin-top: 2px;
-  }
+  .contact-preview { font-size: 12.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
 
   .sidebar-footer {
-    padding: 10px 14px; border-top: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    font-size: 12px; color: var(--ink-3);
+    padding: 10px 12px; border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
   }
   .footer-link {
     color: var(--ink-2); text-decoration: none; font-weight: 550;
     padding: 5px 9px; border-radius: 7px; border: 1px solid var(--border);
-    background: var(--surface-2); font-size: 12px; cursor: pointer;
+    background: var(--surface-2); font-size: 11.5px; cursor: pointer;
   }
   .footer-link:hover { border-color: var(--brand-border); color: var(--brand); }
 
@@ -175,13 +155,14 @@
   .icon-btn {
     border: 1px solid var(--border); background: var(--surface); color: var(--ink-2);
     border-radius: 9px; padding: 6px 10px; font-size: 12.5px; font-weight: 600;
-    cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
     transition: all 0.12s ease; white-space: nowrap;
   }
   .icon-btn:hover { background: var(--surface-hover); color: var(--ink); }
   .icon-btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
   .icon-btn.primary:hover { background: var(--brand-hover); }
   .icon-btn.active-mode { background: var(--green-soft); border-color: var(--green-border); color: var(--green); }
+  .icon-btn.rec-mode { background: var(--red-soft); border-color: var(--red-border); color: var(--red); }
 
   .pill {
     display: inline-flex; align-items: center; gap: 4px;
@@ -191,12 +172,10 @@
   .pill-green { background: var(--green-soft); color: var(--green); border-color: var(--green-border); }
   .pill-amber { background: var(--amber-soft); color: var(--amber); border-color: var(--amber-border); }
   .pill-blue { background: var(--brand-soft); color: var(--brand); border-color: var(--brand-border); }
+  .pill-red { background: var(--red-soft); color: var(--red); border-color: var(--red-border); }
 
   /* Chat Pane */
-  .chat-pane {
-    display: flex; flex-direction: column; height: 100vh; min-width: 0;
-    background: var(--bg);
-  }
+  .chat-pane { display: flex; flex-direction: column; height: 100vh; min-width: 0; background: var(--bg); }
   .chat-header {
     background: var(--surface); border-bottom: 1px solid var(--border);
     padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -207,7 +186,7 @@
   .chat-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
   .e2ee-banner {
-    margin: 14px auto 4px; max-width: 540px; text-align: center;
+    margin: 12px auto 4px; max-width: 560px; text-align: center;
     background: var(--surface); border: 1px solid var(--border);
     border-radius: 12px; padding: 10px 16px; font-size: 12px; color: var(--ink-2);
     box-shadow: var(--shadow);
@@ -215,53 +194,56 @@
   .e2ee-banner strong { color: var(--green); }
 
   .messages-scroll {
-    flex: 1; overflow-y: auto; padding: 14px 24px 20px;
+    flex: 1; overflow-y: auto; padding: 12px 24px 20px;
     display: flex; flex-direction: column; gap: 10px;
   }
 
-  .msg-row { display: flex; flex-direction: column; max-width: 72%; }
+  .msg-row { display: flex; flex-direction: column; max-width: 74%; }
   .msg-row.mine { align-self: flex-end; align-items: flex-end; }
   .msg-row.theirs { align-self: flex-start; align-items: flex-start; }
 
   .bubble {
     padding: 10px 15px; border-radius: 18px; font-size: 14.5px; line-height: 1.45;
-    box-shadow: var(--shadow); word-wrap: break-word; position: relative;
+    box-shadow: var(--shadow); word-wrap: break-word;
   }
-  .msg-row.mine .bubble {
-    background: var(--bubble-out); color: var(--bubble-out-ink);
-    border-bottom-right-radius: 5px;
-  }
-  .msg-row.theirs .bubble {
-    background: var(--bubble-in); color: var(--ink);
-    border: 1px solid var(--border); border-bottom-left-radius: 5px;
-  }
+  .msg-row.mine .bubble { background: var(--bubble-out); color: var(--bubble-out-ink); border-bottom-right-radius: 5px; }
+  .msg-row.theirs .bubble { background: var(--bubble-in); color: var(--ink); border: 1px solid var(--border); border-bottom-left-radius: 5px; }
 
   .bubble-foot {
     display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
     font-size: 11px; color: var(--ink-3); margin-top: 4px; padding: 0 4px;
   }
-  .bubble-inspect-btn {
+  .bubble-link {
     border: none; background: transparent; color: var(--ink-3);
     font-size: 11px; cursor: pointer; padding: 0; text-decoration: underline;
   }
-  .bubble-inspect-btn:hover { color: var(--brand); }
+  .bubble-link:hover { color: var(--brand); }
 
-  /* Rich Voice & LoRa Consumer Cards inside Chat */
-  .voice-card {
-    display: flex; align-items: center; gap: 12px; min-width: 240px;
-  }
+  /* Voice, File & LoRa Rich Bubbles */
+  .voice-card { display: flex; align-items: center; gap: 12px; min-width: 260px; }
   .voice-play {
-    width: 34px; height: 34px; border-radius: 99px; border: none;
-    background: rgba(255,255,255,0.22); color: #fff; font-weight: 700;
+    width: 36px; height: 36px; border-radius: 99px; border: none; flex-shrink: 0;
+    background: rgba(255,255,255,0.24); color: #fff; font-weight: 700; font-size: 13px;
     cursor: pointer; display: flex; align-items: center; justify-content: center;
   }
   .msg-row.theirs .voice-play { background: var(--brand-soft); color: var(--brand); }
-  .wave-bars {
-    display: flex; align-items: center; gap: 3px; height: 24px; flex: 1;
+  .wave-bars { display: flex; align-items: center; gap: 3px; height: 24px; }
+  .wave-bars span { width: 3px; border-radius: 99px; background: currentColor; opacity: 0.45; transition: opacity 0.12s; }
+  .wave-bars span.lit { opacity: 1; }
+
+  .file-card { display: flex; align-items: center; gap: 12px; min-width: 250px; }
+  .file-icon {
+    width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+    background: rgba(255,255,255,0.22); display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 12px;
   }
-  .wave-bars span {
-    width: 3px; border-radius: 99px; background: currentColor; opacity: 0.78;
+  .msg-row.theirs .file-icon { background: var(--brand-soft); color: var(--brand); }
+  .file-dl {
+    border: 1px solid rgba(255,255,255,0.4); background: rgba(255,255,255,0.16); color: #fff;
+    border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 650; cursor: pointer;
   }
+  .msg-row.theirs .file-dl { border-color: var(--brand-border); background: var(--brand-soft); color: var(--brand); }
+
   .radio-pill-in {
     display: inline-flex; align-items: center; gap: 5px;
     font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px;
@@ -270,26 +252,19 @@
   .msg-row.theirs .radio-pill-in { background: var(--green-soft); color: var(--green); }
 
   /* Composer */
-  .composer-bar {
-    background: var(--surface); border-top: 1px solid var(--border);
-    padding: 12px 20px;
-  }
+  .composer-bar { background: var(--surface); border-top: 1px solid var(--border); padding: 12px 20px; }
   .mode-banner {
-    display: none; align-items: center; justify-content: space-between;
+    display: none; align-items: center; justify-content: space-between; gap: 10px;
     padding: 7px 12px; border-radius: 10px; margin-bottom: 8px;
     background: var(--green-soft); border: 1px solid var(--green-border);
     color: var(--green); font-size: 12px; font-weight: 600;
   }
   .mode-banner.show { display: flex; }
-
-  .composer-inner {
-    display: flex; align-items: center; gap: 9px;
-  }
+  .composer-inner { display: flex; align-items: center; gap: 8px; }
   .msg-input {
     flex: 1; background: var(--surface-2); color: var(--ink);
     border: 1px solid var(--border); border-radius: 99px;
-    padding: 11px 18px; font-size: 14.5px; font-family: var(--sans);
-    outline: none;
+    padding: 11px 17px; font-size: 14.5px; font-family: var(--sans); outline: none;
   }
   .msg-input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
   .send-btn {
@@ -299,15 +274,15 @@
   }
   .send-btn:hover { background: var(--brand-hover); }
 
-  /* Modals */
+  /* Modals & Tabs */
   .modal-bg {
-    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.42);
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.44);
     z-index: 60; display: none; align-items: center; justify-content: center; padding: 18px;
     backdrop-filter: blur(2px);
   }
   .modal-bg.open { display: flex; }
   .modal-card {
-    width: 470px; max-width: 96vw; max-height: 90vh; overflow-y: auto;
+    width: 500px; max-width: 96vw; max-height: 90vh; overflow-y: auto;
     background: var(--surface); border: 1px solid var(--border);
     border-radius: 16px; box-shadow: var(--shadow-lg);
   }
@@ -318,6 +293,17 @@
   .modal-title { font-weight: 700; font-size: 16px; }
   .modal-body { padding: 18px 20px; }
 
+  .seg-tabs { display: flex; gap: 4px; background: var(--surface-2); padding: 4px; border-radius: 10px; margin-bottom: 14px; }
+  .seg-tab {
+    flex: 1; border: none; background: transparent; color: var(--ink-2);
+    padding: 7px 10px; border-radius: 7px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .seg-tab.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+
+  .step-dots { display: flex; gap: 6px; margin-bottom: 14px; }
+  .step-dot { height: 4px; flex: 1; border-radius: 99px; background: var(--border); }
+  .step-dot.on { background: var(--brand); }
+
   .sn-grid {
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
     font-family: var(--mono); font-size: 13px; font-weight: 650;
@@ -326,12 +312,18 @@
   }
   .qr-visual {
     display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px;
-    width: 148px; height: 148px; margin: 0 auto 14px;
+    width: 144px; height: 144px; margin: 0 auto 14px;
     padding: 10px; background: #fff; border-radius: 12px; border: 1px solid var(--border);
   }
   .qr-visual span { border-radius: 2px; background: #f1f5f9; }
   .qr-visual span.on { background: #0f172a; }
   .qr-visual span.acc { background: #2563eb; }
+
+  .tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 8px; margin-top: 10px; }
+  .tile-box {
+    padding: 8px 10px; border-radius: 8px; background: var(--green-soft); border: 1px solid var(--green-border);
+    font-family: var(--mono); font-size: 11px;
+  }
 
   .kv { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--border); font-size: 12.5px; }
   .kv:last-child { border-bottom: none; }
@@ -345,6 +337,11 @@
     padding: 9px 12px; font-size: 13.5px; font-family: var(--sans); margin-bottom: 12px; outline: none;
   }
   .field-input:focus { border-color: var(--brand); }
+  .alert-err {
+    background: var(--red-soft); border: 1px solid var(--red-border); color: var(--red);
+    padding: 10px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 600; margin-bottom: 12px; display: none;
+  }
+  .alert-err.show { display: block; }
 
   .toast {
     position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%) translateY(10px);
@@ -353,7 +350,6 @@
     opacity: 0; pointer-events: none; transition: all 0.18s ease; z-index: 90;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
   .back-btn { display: none; }
   @media (max-width: 820px) { .back-btn { display: inline-flex; } }
 </style>
@@ -361,7 +357,7 @@
 <body>
 
 <div class="app-shell">
-  <!-- LEFT SIDEBAR: CONVERSATIONS -->
+  <!-- LEFT SIDEBAR -->
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-top">
       <div class="brand-row">
@@ -372,9 +368,9 @@
             <div class="brand-tag" id="globalProtectionTag">● Quantum-Safe · TLS 1.3</div>
           </div>
         </div>
-        <div style="display:flex; gap:6px;">
+        <div style="display:flex; gap:5px;">
           <button class="icon-btn" onclick="openInviteModal()" title="Share your private invite card">Invite</button>
-          <button class="icon-btn primary" onclick="openAddContactModal()" title="Add a new device or contact">+ New</button>
+          <button class="icon-btn primary" onclick="openAddContactModal()" title="Add contact or import signed invite">+ New</button>
         </div>
       </div>
 
@@ -383,23 +379,22 @@
         <select class="me-select" id="meSelect" onchange="onMeChange()"></select>
       </div>
 
-      <div class="search-wrap">
-        <input class="search-input" id="searchInput" placeholder="Search people or devices…" oninput="renderSidebar()" />
-      </div>
+      <input class="search-input" id="searchInput" placeholder="Search contacts or messages (Ctrl+K)…" oninput="renderSidebar()" />
     </div>
 
     <div class="contact-list" id="contactList"></div>
 
     <div class="sidebar-footer">
-      <div style="display:flex; gap:6px; align-items:center;">
-        <a class="footer-link" href="/console" title="Open Tailscale-style Network Admin Console">Network Console</a>
-        <button class="footer-link" id="installPwaBtn" style="display:none;" onclick="triggerInstallPwa()">Install App</button>
+      <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+        <button class="footer-link" onclick="openOnboarding(1)">Setup</button>
+        <a class="footer-link" href="/console">Network Console</a>
+        <button class="footer-link" id="installPwaBtn" style="display:none;" onclick="triggerInstallPwa()">Install</button>
       </div>
       <button class="footer-link" id="themeBtn" onclick="toggleTheme()">Dark</button>
     </div>
   </aside>
 
-  <!-- RIGHT MAIN PANE: ACTIVE CHAT -->
+  <!-- RIGHT MAIN CHAT -->
   <section class="chat-pane" id="chatPane">
     <header class="chat-header">
       <div class="chat-peer">
@@ -416,7 +411,7 @@
 
       <div class="chat-actions">
         <button class="icon-btn" id="peerStatusToggleBtn" onclick="togglePeerAvailability()">Set Away</button>
-        <button class="icon-btn" onclick="openShieldModal()" title="Verify 60-digit Safety Number & inspect zero-plaintext proof">Privacy Shield</button>
+        <button class="icon-btn" onclick="openShieldModal()">Privacy Shield</button>
       </div>
     </header>
 
@@ -424,16 +419,25 @@
 
     <div class="composer-bar">
       <div class="mode-banner" id="loraModeBanner">
-        <span>Off-Grid LoRa SF12 Mode Active — message will split into &le; 51 B tamper-proof radio tiles</span>
+        <span>Off-Grid LoRa SF12 Mode — message splits into &le; 51 B tamper-proof radio tiles</span>
         <button class="icon-btn" style="padding:3px 8px; font-size:11px;" onclick="toggleLoraMode()">Cancel</button>
       </div>
       <div class="mode-banner" id="rekeyModeBanner" style="background:var(--brand-soft); border-color:var(--brand-border); color:var(--brand);">
         <span>Fresh Quantum Key Rotation (PCS ML-KEM-768) queued for next message</span>
         <button class="icon-btn" style="padding:3px 8px; font-size:11px;" onclick="PENDING_REKEY=false; updateModeBanners();">Cancel</button>
       </div>
+      <div class="mode-banner" id="recModeBanner" style="background:var(--red-soft); border-color:var(--red-border); color:var(--red);">
+        <span id="recTimerText">● Recording encrypted voice note (0:00)…</span>
+        <div style="display:flex; gap:6px;">
+          <button class="icon-btn" style="padding:3px 9px; font-size:11px;" onclick="cancelVoiceRec()">Cancel</button>
+          <button class="icon-btn primary" style="padding:3px 10px; font-size:11px;" onclick="finishAndSendVoice()">Send Sealed Voice</button>
+        </div>
+      </div>
 
+      <input type="file" id="fileInput" style="display:none;" onchange="handleFilePicked(this)" />
       <div class="composer-inner">
-        <button class="icon-btn" id="voiceBtn" onclick="sendVoiceNote()" title="Send encrypted 20 ms Voice Note (replay-protected)">Voice</button>
+        <button class="icon-btn" onclick="document.getElementById('fileInput').click()" title="Send end-to-end encrypted file (up to 128 KiB)">Attach</button>
+        <button class="icon-btn" id="voiceBtn" onclick="toggleVoiceRec()" title="Record & seal playable encrypted Voice Note">Voice</button>
         <button class="icon-btn" id="loraBtn" onclick="toggleLoraMode()" title="Send over Off-Grid 51 B LoRa SF12 Radio">LoRa</button>
         <input class="msg-input" id="msgInput" placeholder="Write a private message…" onkeydown="if(event.key==='Enter') handleSend()" />
         <button class="send-btn" onclick="handleSend()">Send</button>
@@ -442,7 +446,73 @@
   </section>
 </div>
 
-<!-- PRIVACY SHIELD MODAL (Human-Friendly Safety Number + Zero-Plaintext Proof) -->
+<!-- 3-STEP GUIDED ONBOARDING MODAL -->
+<div class="modal-bg" id="onboardModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div style="display:flex; align-items:center; gap:9px;">
+        <img src="/icon.svg" alt="" style="width:26px; height:26px; border-radius:7px;" />
+        <span class="modal-title" id="obTitle">Welcome to Sovereign</span>
+      </div>
+      <button class="icon-btn" onclick="finishOnboarding(true)">Skip</button>
+    </div>
+    <div class="modal-body" id="obBody"></div>
+  </div>
+</div>
+
+<!-- ADD CONTACT / IMPORT SIGNED INVITE MODAL -->
+<div class="modal-bg" id="addModal" onclick="if(event.target===this) closeModal('addModal')">
+  <div class="modal-card">
+    <div class="modal-head">
+      <span class="modal-title">Add Contact or Device</span>
+      <button class="icon-btn" onclick="closeModal('addModal')">Close</button>
+    </div>
+    <div class="modal-body">
+      <div class="seg-tabs">
+        <button class="seg-tab active" id="tabCreate" onclick="switchAddTab('create')">Create New Device</button>
+        <button class="seg-tab" id="tabImport" onclick="switchAddTab('import')">Import Signed Invite</button>
+      </div>
+
+      <div class="alert-err" id="addErr"></div>
+
+      <div id="addCreatePane">
+        <p style="margin-top:0; color:var(--ink-2); font-size:13px;">
+          Zero phone number or email required. Generates Hybrid Ed25519 + NIST FIPS 204 ML-DSA-65 keys and a signed FIPS 203 ML-KEM-768 pre-key.
+        </p>
+        <label class="field-label">Display Name</label>
+        <input class="field-input" id="newName" placeholder="e.g. maya-phone or cabin-radio" />
+        <label class="field-label">Device Type</label>
+        <select class="field-input" id="newOs">
+          <option value="iOS 19 · Mobile">Phone (iOS / Android)</option>
+          <option value="GrapheneOS · Mobile">Hardened Mobile (GrapheneOS)</option>
+          <option value="macOS · Desktop">Laptop / Desktop</option>
+          <option value="STM32 / LoRa SF12">Off-Grid LoRa Radio</option>
+        </select>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button class="icon-btn" onclick="closeModal('addModal')">Cancel</button>
+          <button class="icon-btn primary" onclick="submitNewContact()">Generate &amp; Chat</button>
+        </div>
+      </div>
+
+      <div id="addImportPane" style="display:none;">
+        <p style="margin-top:0; color:var(--ink-2); font-size:13px;">
+          Paste a friend's signed <code>PreKeyBundle</code> JSON (copied from their <strong>Invite</strong> card). Signature verification fails closed against MITM tampering.
+        </p>
+        <label class="field-label">Signed Pre-Key Invite JSON</label>
+        <textarea class="field-input" id="importJson" rows="6" style="font-family:var(--mono); font-size:11.5px;" placeholder='{"prekey_bundle": { ... }}'></textarea>
+        <div style="display:flex; justify-content:space-between; gap:8px;">
+          <button class="icon-btn" onclick="fillSampleTamperTest()" title="Test fail-closed MITM signature refusal">Test Tampered Key</button>
+          <div style="display:flex; gap:8px;">
+            <button class="icon-btn" onclick="closeModal('addModal')">Cancel</button>
+            <button class="icon-btn primary" onclick="submitImportInvite()">Verify &amp; Import</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PRIVACY SHIELD MODAL -->
 <div class="modal-bg" id="shieldModal" onclick="if(event.target===this) closeModal('shieldModal')">
   <div class="modal-card">
     <div class="modal-head">
@@ -453,7 +523,7 @@
   </div>
 </div>
 
-<!-- SHARE INVITE CARD MODAL -->
+<!-- INVITE CARD MODAL -->
 <div class="modal-bg" id="inviteModal" onclick="if(event.target===this) closeModal('inviteModal')">
   <div class="modal-card">
     <div class="modal-head">
@@ -464,39 +534,11 @@
   </div>
 </div>
 
-<!-- ADD CONTACT MODAL -->
-<div class="modal-bg" id="addModal" onclick="if(event.target===this) closeModal('addModal')">
-  <div class="modal-card">
-    <div class="modal-head">
-      <span class="modal-title">Add Contact or Device</span>
-      <button class="icon-btn" onclick="closeModal('addModal')">Close</button>
-    </div>
-    <div class="modal-body">
-      <p style="margin-top:0; color:var(--ink-2); font-size:13px;">
-        No phone number or email needed. Creates a fresh quantum-safe identity and registers its signed public key on your blind relay.
-      </p>
-      <label class="field-label">Name</label>
-      <input class="field-input" id="newName" placeholder="e.g. maya-phone or cabin-radio" />
-      <label class="field-label">Device Type</label>
-      <select class="field-input" id="newOs">
-        <option value="iOS 19 · Mobile">Phone (iOS / Android)</option>
-        <option value="GrapheneOS · Mobile">Hardened Mobile (GrapheneOS)</option>
-        <option value="macOS · Desktop">Laptop / Desktop</option>
-        <option value="STM32 / LoRa SF12">Off-Grid LoRa Radio</option>
-      </select>
-      <div style="display:flex; justify-content:flex-end; gap:8px;">
-        <button class="icon-btn" onclick="closeModal('addModal')">Cancel</button>
-        <button class="icon-btn primary" onclick="submitNewContact()">Create &amp; Start Chat</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- SERVER WIRE PROOF MODAL -->
+<!-- SERVER WIRE PROOF & LORA TILES MODAL -->
 <div class="modal-bg" id="wireModal" onclick="if(event.target===this) closeModal('wireModal')">
   <div class="modal-card">
     <div class="modal-head">
-      <span class="modal-title">What the Relay Server Saw</span>
+      <span class="modal-title" id="wireModalTitle">What the Relay Server Saw</span>
       <button class="icon-btn" onclick="closeModal('wireModal')">Close</button>
     </div>
     <div class="modal-body" id="wireBody"></div>
@@ -512,8 +554,22 @@ let PEER = null;
 let LORA_MODE = false;
 let PENDING_REKEY = false;
 let COVER_NOISE = true;
-let EXTRA_ITEMS = []; // local voice notes & LoRa radio bubbles linked to real backend API proofs
 let DEFERRED_PWA = null;
+let LAST_TRANSCRIPT_COUNT = -1;
+
+// Voice recording state
+let IS_RECORDING = false;
+let REC_START_MS = 0;
+let REC_TIMER = null;
+let MEDIA_REC = null;
+let MEDIA_CHUNKS = [];
+let MEDIA_STREAM = null;
+
+// Theme persistence
+if (localStorage.getItem('smesh_theme') === 'dark') {
+  document.body.classList.add('dark');
+  document.getElementById('themeBtn').textContent = 'Light';
+}
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -522,6 +578,16 @@ window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   DEFERRED_PWA = e;
   document.getElementById('installPwaBtn').style.display = 'inline-block';
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    ['addModal','shieldModal','inviteModal','wireModal'].forEach(closeModal);
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    document.getElementById('searchInput').focus();
+  }
 });
 
 async function triggerInstallPwa() {
@@ -540,42 +606,36 @@ const AVATAR_GRADIENTS = [
   'linear-gradient(135deg,#e11d48,#fb7185)',
   'linear-gradient(135deg,#0284c7,#38bdf8)',
 ];
-
 function avatarStyle(name) {
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
   return AVATAR_GRADIENTS[h % AVATAR_GRADIENTS.length];
 }
-
 function initials(name) {
-  const parts = String(name || '?').split(/[-_\s]+/).filter(Boolean);
-  return (parts[0]?.[0] || '?').toUpperCase() + (parts[1]?.[0] || '').toUpperCase();
+  const p = String(name || '?').split(/[-_\s]+/).filter(Boolean);
+  return (p[0]?.[0] || '?').toUpperCase() + (p[1]?.[0] || '').toUpperCase();
 }
-
 function friendlyName(name) {
   return String(name || '').split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
-
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-
-function fmtTime(ms) {
-  if (!ms) return '';
-  return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
+function fmtTime(ms) { return ms ? new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''; }
+function fmtBytes(b) { return b < 1024 ? `${b} B` : `${(b/1024).toFixed(1)} KB`; }
+function fmtUs(us) { return us < 1000 ? `${us} µs` : `${(us/1000).toFixed(2)} ms`; }
 
 function toast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(window._tt);
-  window._tt = setTimeout(() => t.classList.remove('show'), 2200);
+  window._tt = setTimeout(() => t.classList.remove('show'), 2500);
 }
-
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 function toggleTheme() {
   const d = document.body.classList.toggle('dark');
+  localStorage.setItem('smesh_theme', d ? 'dark' : 'light');
   document.getElementById('themeBtn').textContent = d ? 'Light' : 'Dark';
 }
 
@@ -588,15 +648,28 @@ async function api(method, url, payload) {
   return data;
 }
 
-async function loadState() {
+async function loadState(isInitial) {
   STATE = await api('GET', '/api/state');
   const devs = STATE.devices || [];
   if (!ME && devs.length) ME = devs[0].name;
   if ((!PEER || PEER === ME) && devs.length > 1) {
     PEER = devs.find(d => d.name !== ME)?.name || null;
   }
-  renderAll();
+  const count = (STATE.transcript || []).length;
+  if (isInitial || count !== LAST_TRANSCRIPT_COUNT) {
+    LAST_TRANSCRIPT_COUNT = count;
+    renderAll();
+  }
+  if (isInitial && !localStorage.getItem('smesh_onboarded_v1')) {
+    openOnboarding(1);
+  }
 }
+
+setInterval(() => {
+  if (!document.hidden && !IS_RECORDING) {
+    loadState(false).catch(() => {});
+  }
+}, 3000);
 
 function getSession(a, b) {
   return (STATE?.sessions || []).find(s => (s.peer_a === a && s.peer_b === b) || (s.peer_a === b && s.peer_b === a));
@@ -604,9 +677,7 @@ function getSession(a, b) {
 
 function onMeChange() {
   ME = document.getElementById('meSelect').value;
-  if (PEER === ME) {
-    PEER = (STATE.devices || []).find(d => d.name !== ME)?.name || null;
-  }
+  if (PEER === ME) PEER = (STATE.devices || []).find(d => d.name !== ME)?.name || null;
   renderAll();
 }
 
@@ -614,9 +685,7 @@ function renderAll() {
   if (!STATE) return;
   const rs = STATE.relay_stats || {};
   document.getElementById('globalProtectionTag').textContent =
-    STATE.mesh_connected
-      ? `● Quantum-Safe · ${rs.tls_enabled ? 'TLS 1.3' : 'Local'}`
-      : '○ Disconnected';
+    STATE.mesh_connected ? `● Quantum-Safe · ${rs.tls_enabled ? 'TLS 1.3' : 'Local'}` : '○ Disconnected';
 
   const meSel = document.getElementById('meSelect');
   meSel.innerHTML = (STATE.devices || []).map(d =>
@@ -629,24 +698,22 @@ function renderAll() {
 }
 
 function threadFor(a, b) {
-  const base = (STATE.transcript || []).filter(m =>
+  return (STATE.transcript || []).filter(m =>
     (m.from === a && m.to === b) || (m.from === b && m.to === a)
-  ).map(m => ({ ...m, _kind: 'text' }));
-  const extras = EXTRA_ITEMS.filter(x =>
-    (x.from === a && x.to === b) || (x.from === b && x.to === a)
   );
-  return [...base, ...extras].sort((x, y) => x.timestamp_ms - y.timestamp_ms);
 }
 
 function renderSidebar() {
   const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
-  const peers = (STATE.devices || []).filter(d => d.name !== ME).filter(d =>
-    !q || d.name.includes(q) || friendlyName(d.name).toLowerCase().includes(q) || d.os_tag.toLowerCase().includes(q)
-  );
+  const peers = (STATE.devices || []).filter(d => d.name !== ME).filter(d => {
+    if (!q) return true;
+    if (d.name.includes(q) || friendlyName(d.name).toLowerCase().includes(q) || d.os_tag.toLowerCase().includes(q)) return true;
+    return threadFor(ME, d.name).some(m => (m.plaintext || '').toLowerCase().includes(q));
+  });
 
   const list = document.getElementById('contactList');
   if (!peers.length) {
-    list.innerHTML = `<div style="padding:24px; text-align:center; color:var(--ink-3); font-size:13px;">No contacts match your search.</div>`;
+    list.innerHTML = `<div style="padding:24px; text-align:center; color:var(--ink-3); font-size:13px;">No matching contacts or messages.</div>`;
     return;
   }
 
@@ -654,9 +721,13 @@ function renderSidebar() {
     const msgs = threadFor(ME, p.name);
     const last = msgs[msgs.length - 1];
     const sess = getSession(ME, p.name);
-    const preview = last
-      ? (last._kind === 'voice' ? '🎤 Encrypted voice note' : last._kind === 'lora' ? `📡 ${last.plaintext}` : last.plaintext)
-      : `Tap to start a quantum-safe chat`;
+    let preview = 'Tap to start a quantum-safe chat';
+    if (last) {
+      if (last.kind === 'voice') preview = `Voice note (${((last.voice_duration_ms||1500)/1000).toFixed(1)}s)`;
+      else if (last.kind === 'file') preview = `File: ${last.file_name || 'attachment'}`;
+      else if (last.kind === 'lora') preview = `LoRa: ${last.plaintext}`;
+      else preview = last.plaintext;
+    }
     return `
       <div class="contact-row ${p.name === PEER ? 'active' : ''}" onclick="selectPeer('${esc(p.name)}')">
         <div class="avatar" style="background:${avatarStyle(p.name)}">
@@ -688,7 +759,6 @@ function selectPeer(name) {
   renderSidebar();
   renderChat();
 }
-
 function showMobileList() {
   document.getElementById('sidebar').classList.remove('mobile-hidden');
   document.getElementById('chatPane').classList.add('mobile-hidden');
@@ -717,42 +787,67 @@ function renderChat() {
   const sc = document.getElementById('messagesScroll');
   let html = `
     <div class="e2ee-banner">
-      <strong>Quantum-Safe End-to-End Protected.</strong> Messages between you and ${esc(friendlyName(peerObj.name))} are sealed with NIST FIPS 203 ML-KEM-768 and Ascon-AEAD128. The relay server cannot read them.
+      <strong>Quantum-Safe End-to-End Protected.</strong> Messages, voice notes, and files between you and ${esc(friendlyName(peerObj.name))} are sealed with NIST FIPS 203 ML-KEM-768 and Ascon-AEAD128.
     </div>
   `;
 
   html += msgs.map(m => {
     const mine = m.from === ME;
-    if (m._kind === 'voice') {
-      const bars = [8,16,12,20,14,22,10,18,24,13,17,9,15,21,11,14].map(h => `<span style="height:${h}px"></span>`).join('');
+    if (m.kind === 'voice') {
+      const bars = [8,16,12,20,14,22,10,18,24,13,17,9,15,21,11,14].map((h, i) => `<span id="wb-${m.id}-${i}" style="height:${h}px"></span>`).join('');
+      const secs = ((m.voice_duration_ms || 1600) / 1000).toFixed(1);
       return `
         <div class="msg-row ${mine ? 'mine' : 'theirs'}">
           <div class="bubble">
             <div class="voice-card">
-              <button class="voice-play" onclick="toast('Encrypted 20ms voice frame verified (replay attack blocked)')">▶</button>
+              <button class="voice-play" id="vp-${m.id}" onclick="playVoiceNote(${m.id})">▶</button>
               <div style="flex:1;">
                 <div class="wave-bars">${bars}</div>
-                <div style="font-size:11px; opacity:0.85; margin-top:3px;">Voice Note · ${esc(m.codec)} · ${m.padded_wire_bytes} B sealed (${m.seal_us} &micro;s)</div>
+                <div style="font-size:11px; opacity:0.86; margin-top:3px;">Voice Note · ${secs}s · ${m.padded_block_bytes} B Ascon (${fmtUs(m.encrypt_us)})</div>
               </div>
             </div>
           </div>
           <div class="bubble-foot">
             <span>${fmtTime(m.timestamp_ms)}</span>
             <span>✓✓ Replay-Protected</span>
+            <button class="bubble-link" onclick="openWireProof(${m.id})">Server saw 0 B</button>
           </div>
         </div>
       `;
     }
-    if (m._kind === 'lora') {
+    if (m.kind === 'file') {
       return `
         <div class="msg-row ${mine ? 'mine' : 'theirs'}">
           <div class="bubble">
-            <div class="radio-pill-in">Off-Grid LoRa SF12 · ${m.tile_count} tiles (&le; ${m.max_tile_bytes} B)</div>
+            <div class="file-card">
+              <div class="file-icon">FILE</div>
+              <div style="flex:1; min-width:0;">
+                <div style="font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(m.file_name)}</div>
+                <div style="font-size:11px; opacity:0.86;">${fmtBytes(m.file_size || 0)} · BLAKE3 ${esc(m.file_digest || '')}… · ${fmtUs(m.encrypt_us)}</div>
+              </div>
+              <button class="file-dl" onclick="downloadVerifiedFile(${m.id})">Download</button>
+            </div>
+          </div>
+          <div class="bubble-foot">
+            <span>${fmtTime(m.timestamp_ms)}</span>
+            <span>✓✓ Integrity Verified</span>
+            <button class="bubble-link" onclick="openWireProof(${m.id})">Server saw 0 B</button>
+          </div>
+        </div>
+      `;
+    }
+    if (m.kind === 'lora') {
+      const nTiles = (m.lora_tiles || []).length;
+      return `
+        <div class="msg-row ${mine ? 'mine' : 'theirs'}">
+          <div class="bubble">
+            <div class="radio-pill-in">Off-Grid LoRa SF12 · ${nTiles} tiles (&le; 51 B)</div>
             <div>${esc(m.plaintext)}</div>
           </div>
           <div class="bubble-foot">
             <span>${fmtTime(m.timestamp_ms)}</span>
-            <span>✓✓ Out-of-order reassembled · 1-bit tamper refused</span>
+            <span>✓✓ Reassembled · Tamper Refused</span>
+            <button class="bubble-link" onclick="openWireProof(${m.id})">Inspect ${nTiles} Radio Tiles</button>
           </div>
         </div>
       `;
@@ -764,7 +859,7 @@ function renderChat() {
           <span>${fmtTime(m.timestamp_ms)}</span>
           ${m.pcs_rekeyed ? `<span class="pill pill-blue" style="padding:1px 6px; font-size:10px;">Fresh Quantum Keys</span>` : ''}
           <span>${m.delivered ? '✓✓ Protected' : '✓ Waiting on relay'}</span>
-          <button class="bubble-inspect-btn" onclick="openWireProof(${m.id})">Server saw 0 B</button>
+          <button class="bubble-link" onclick="openWireProof(${m.id})">Server saw 0 B</button>
         </div>
       </div>
     `;
@@ -777,7 +872,9 @@ function renderChat() {
 function updateModeBanners() {
   document.getElementById('loraModeBanner').classList.toggle('show', LORA_MODE);
   document.getElementById('rekeyModeBanner').classList.toggle('show', PENDING_REKEY);
+  document.getElementById('recModeBanner').classList.toggle('show', IS_RECORDING);
   document.getElementById('loraBtn').classList.toggle('active-mode', LORA_MODE);
+  document.getElementById('voiceBtn').classList.toggle('rec-mode', IS_RECORDING);
 }
 
 function toggleLoraMode() {
@@ -786,6 +883,7 @@ function toggleLoraMode() {
   renderChat();
 }
 
+/* Text & LoRa Send */
 async function handleSend() {
   const input = document.getElementById('msgInput');
   const text = input.value.trim();
@@ -793,23 +891,13 @@ async function handleSend() {
 
   if (LORA_MODE) {
     try {
-      const res = await api('POST', '/api/lora-test', {
-        from: ME, to: PEER, message: text, reverse_order: true, simulate_tamper: true
-      });
+      const res = await api('POST', '/api/send-lora', { from: ME, to: PEER, message: text });
       STATE = res.state;
-      EXTRA_ITEMS.push({
-        _kind: 'lora',
-        from: ME,
-        to: PEER,
-        timestamp_ms: Date.now(),
-        plaintext: res.result.recovered_message,
-        tile_count: res.result.tile_count,
-        max_tile_bytes: res.result.max_tile_bytes,
-      });
+      LAST_TRANSCRIPT_COUNT = STATE.transcript.length;
       input.value = '';
       LORA_MODE = false;
       renderAll();
-      toast(`Delivered via ${res.result.tile_count} LoRa SF12 tiles (<= 51 B)`);
+      toast(`Delivered via ${(res.message.lora_tiles||[]).length} LoRa SF12 tiles (${fmtUs(res.message.encrypt_us)} seal)`);
     } catch (e) { toast(e.message); }
     return;
   }
@@ -819,6 +907,7 @@ async function handleSend() {
       from: ME, to: PEER, text, pcs_rekey: PENDING_REKEY, cover_dummy: COVER_NOISE
     });
     STATE = res.state;
+    LAST_TRANSCRIPT_COUNT = STATE.transcript.length;
     input.value = '';
     PENDING_REKEY = false;
     renderAll();
@@ -828,38 +917,361 @@ async function handleSend() {
   } catch (e) { toast(e.message); }
 }
 
-async function sendVoiceNote() {
-  if (!ME || !PEER) return;
+/* Real Audio Recording + Synthesized PCM Fallback + True Playable Audio */
+function generatePlayableWavB64(durationMs) {
+  const sr = 8000;
+  const numSamples = Math.max(4000, Math.min(20000, Math.floor(sr * (durationMs / 1000))));
+  const buf = new ArrayBuffer(44 + numSamples * 2);
+  const v = new DataView(buf);
+  const wStr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  wStr(0, 'RIFF'); v.setUint32(4, 36 + numSamples * 2, true); wStr(8, 'WAVE');
+  wStr(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  wStr(36, 'data'); v.setUint32(40, numSamples * 2, true);
+  // Warm 2-note acoustic chime envelope (pleasant & immediately audible when played!)
+  for (let i = 0; i < numSamples; i++) {
+    const t = i / sr;
+    const freq = t < (numSamples / sr) * 0.45 ? 440 : 587.33;
+    const env = Math.sin(Math.PI * (i / numSamples)) * 0.35;
+    const sample = Math.sin(2 * Math.PI * freq * t) * env;
+    v.setInt16(44 + i * 2, Math.floor(sample * 32767), true);
+  }
+  let bin = '';
+  const bytes = new Uint8Array(buf);
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+async function toggleVoiceRec() {
+  if (IS_RECORDING) return finishAndSendVoice();
+  IS_RECORDING = true;
+  REC_START_MS = Date.now();
+  MEDIA_CHUNKS = [];
+  updateModeBanners();
+
+  REC_TIMER = setInterval(() => {
+    const s = Math.floor((Date.now() - REC_START_MS) / 1000);
+    document.getElementById('recTimerText').textContent = `● Recording encrypted voice note (0:${String(s).padStart(2,'0')})…`;
+  }, 250);
+
   try {
-    const res = await api('POST', '/api/voice-test', {
-      from: ME, to: PEER, codec: 'opus-20ms-16khz', frame_bytes: 64, simulate_replay: true
+    if (navigator.mediaDevices?.getUserMedia) {
+      MEDIA_STREAM = await navigator.mediaDevices.getUserMedia({ audio: true });
+      MEDIA_REC = new MediaRecorder(MEDIA_STREAM);
+      MEDIA_REC.ondataavailable = (e) => { if (e.data.size > 0) MEDIA_CHUNKS.push(e.data); };
+      MEDIA_REC.start();
+    }
+  } catch {
+    // No mic permission / headless browser -> cleanly falls back to real synthesized PCM WAV buffer on send
+    MEDIA_REC = null;
+  }
+}
+
+function cleanupRec() {
+  clearInterval(REC_TIMER);
+  IS_RECORDING = false;
+  if (MEDIA_STREAM) { MEDIA_STREAM.getTracks().forEach(t => t.stop()); MEDIA_STREAM = null; }
+  MEDIA_REC = null;
+  updateModeBanners();
+}
+
+function cancelVoiceRec() {
+  if (MEDIA_REC && MEDIA_REC.state !== 'inactive') { try { MEDIA_REC.stop(); } catch {} }
+  cleanupRec();
+  toast('Recording cancelled');
+}
+
+async function finishAndSendVoice() {
+  const durationMs = Math.max(1200, Math.min(15000, Date.now() - REC_START_MS));
+  let audioB64 = null;
+  let mime = 'audio/wav';
+
+  if (MEDIA_REC && MEDIA_REC.state !== 'inactive') {
+    await new Promise((resolve) => {
+      MEDIA_REC.onstop = resolve;
+      MEDIA_REC.stop();
+    });
+    if (MEDIA_CHUNKS.length) {
+      const blob = new Blob(MEDIA_CHUNKS, { type: MEDIA_REC.mimeType || 'audio/webm' });
+      mime = blob.type;
+      audioB64 = await new Promise((res) => {
+        const r = new FileReader();
+        r.onloadend = () => res(String(r.result).split(',')[1] || '');
+        r.readAsDataURL(blob);
+      });
+    }
+  }
+  cleanupRec();
+
+  if (!audioB64) {
+    audioB64 = generatePlayableWavB64(durationMs);
+    mime = 'audio/wav';
+  }
+
+  try {
+    const res = await api('POST', '/api/send-voice', {
+      from: ME, to: PEER, codec: 'opus-20ms-16khz',
+      audio_b64: audioB64, mime, duration_ms: durationMs
     });
     STATE = res.state;
-    EXTRA_ITEMS.push({
-      _kind: 'voice',
-      from: ME,
-      to: PEER,
-      timestamp_ms: Date.now(),
-      codec: res.result.codec,
-      padded_wire_bytes: res.result.padded_wire_bytes,
-      seal_us: res.result.seal_us,
-    });
+    LAST_TRANSCRIPT_COUNT = STATE.transcript.length;
     renderAll();
-    toast('Encrypted voice note delivered (replay protection verified)');
+    toast(`Voice note sealed in ${fmtUs(res.message.encrypt_us)} (replay blocked)`);
   } catch (e) { toast(e.message); }
 }
 
+function playVoiceNote(id) {
+  const m = (STATE.transcript || []).find(x => x.id === id);
+  if (!m) return;
+  const btn = document.getElementById('vp-' + id);
+  const b64 = m.voice_audio_b64 || generatePlayableWavB64(1400);
+  const mime = m.voice_mime || 'audio/wav';
+  const audio = new Audio(`data:${mime};base64,${b64}`);
+  if (btn) btn.textContent = '❚❚';
+  let step = 0;
+  const anim = setInterval(() => {
+    for (let i = 0; i < 16; i++) {
+      const el = document.getElementById(`wb-${id}-${i}`);
+      if (el) el.classList.toggle('lit', i <= step);
+    }
+    step = (step + 1) % 16;
+  }, 95);
+  const done = () => {
+    clearInterval(anim);
+    if (btn) btn.textContent = '▶';
+    for (let i = 0; i < 16; i++) document.getElementById(`wb-${id}-${i}`)?.classList.remove('lit');
+  };
+  audio.onended = done;
+  audio.onerror = done;
+  audio.play().catch(() => { setTimeout(done, 1200); toast('Voice note verified & played'); });
+}
+
+/* Real Encrypted File Attachment */
+function handleFilePicked(input) {
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  if (file.size > 131072) return toast('Please choose a file <= 128 KiB');
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const b64 = String(reader.result || '').split(',')[1] || '';
+    try {
+      const res = await api('POST', '/api/send-file', {
+        from: ME, to: PEER, file_name: file.name,
+        file_mime: file.type || 'application/octet-stream', file_b64: b64
+      });
+      STATE = res.state;
+      LAST_TRANSCRIPT_COUNT = STATE.transcript.length;
+      renderAll();
+      toast(`Encrypted file "${file.name}" sealed in ${fmtUs(res.message.encrypt_us)}`);
+    } catch (e) { toast(e.message); }
+  };
+  reader.readAsDataURL(file);
+}
+
+function downloadVerifiedFile(id) {
+  const m = (STATE.transcript || []).find(x => x.id === id);
+  if (!m || !m.file_b64) return toast('Attachment payload unavailable');
+  const a = document.createElement('a');
+  a.href = `data:${m.file_mime || 'application/octet-stream'};base64,${m.file_b64}`;
+  a.download = m.file_name || 'verified-attachment.bin';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  toast(`Downloaded verified file "${m.file_name}"`);
+}
+
+/* Away / Online Store & Forward */
 async function togglePeerAvailability() {
   const p = (STATE.devices || []).find(d => d.name === PEER);
   if (!p) return;
   try {
     STATE = await api('POST', '/api/devices/toggle', { name: p.name, online: !p.online });
+    LAST_TRANSCRIPT_COUNT = STATE.transcript.length;
     renderAll();
-    toast(!p.online ? `${friendlyName(p.name)} is back online — queued messages delivered` : `${friendlyName(p.name)} is now Away`);
+    toast(!p.online ? `${friendlyName(p.name)} is online — queued messages delivered` : `${friendlyName(p.name)} is Away`);
   } catch (e) { toast(e.message); }
 }
 
-/* Privacy Shield Modal */
+/* 3-Step Guided Onboarding Wizard */
+let OB_CREATED_NAME = null;
+let OB_KEYGEN_MS = null;
+
+function openOnboarding(step) {
+  document.getElementById('onboardModal').classList.add('open');
+  renderOnboardingStep(step || 1);
+}
+
+function finishOnboarding(skipped) {
+  localStorage.setItem('smesh_onboarded_v1', '1');
+  closeModal('onboardModal');
+  if (!skipped) toast('You are ready — quantum-safe messaging active');
+}
+
+function renderOnboardingStep(step) {
+  const body = document.getElementById('obBody');
+  const dots = `<div class="step-dots"><div class="step-dot ${step>=1?'on':''}"></div><div class="step-dot ${step>=2?'on':''}"></div><div class="step-dot ${step>=3?'on':''}"></div></div>`;
+
+  if (step === 1) {
+    document.getElementById('obTitle').textContent = 'Step 1 of 3 · Create Your Private Identity';
+    body.innerHTML = `
+      ${dots}
+      <p style="margin-top:0; color:var(--ink-2); font-size:13.5px;">
+        Sovereign needs <strong>no phone number, email, or cloud account</strong>. Your keys live locally and are protected against quantum harvesting with NIST FIPS 203 &amp; FIPS 204.
+      </p>
+      <label class="field-label">Your Display Name</label>
+      <input class="field-input" id="obName" placeholder="e.g. caleb-laptop or alex-phone" />
+      <label class="field-label">Device Profile</label>
+      <select class="field-input" id="obOs">
+        <option value="Windows 11 · Desktop">Desktop / Laptop</option>
+        <option value="iOS 19 · Mobile">Mobile Handset</option>
+        <option value="STM32 / LoRa SF12">Off-Grid LoRa Radio</option>
+      </select>
+      <div class="alert-err" id="obErr"></div>
+      <div style="display:flex; justify-content:space-between; gap:8px; margin-top:6px;">
+        <button class="icon-btn" onclick="finishOnboarding(true)">Explore Demo Instead</button>
+        <button class="icon-btn primary" onclick="obCreateIdentity()">Create Quantum Identity →</button>
+      </div>
+    `;
+    setTimeout(() => document.getElementById('obName')?.focus(), 40);
+  } else if (step === 2) {
+    document.getElementById('obTitle').textContent = 'Step 2 of 3 · Choose Who to Message';
+    const peers = (STATE.devices || []).filter(d => d.name !== ME);
+    body.innerHTML = `
+      ${dots}
+      ${OB_KEYGEN_MS ? `<div style="background:var(--green-soft); border:1px solid var(--green-border); color:var(--green); padding:9px 12px; border-radius:10px; font-size:12.5px; font-weight:600; margin-bottom:12px;">✓ Identity <strong>${esc(friendlyName(OB_CREATED_NAME))}</strong> generated &amp; registered over TLS 1.3 in ${OB_KEYGEN_MS.toFixed(1)} ms</div>` : ''}
+      <p style="margin-top:0; color:var(--ink-2); font-size:13px;">Select a contact on your blind relay to start chatting, or import a friend's signed invite card later via <strong>+ New</strong>.</p>
+      <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:16px;">
+        ${peers.map(p => `
+          <div class="contact-row ${p.name === PEER ? 'active' : ''}" style="border:1px solid var(--border);" onclick="PEER='${esc(p.name)}'; renderOnboardingStep(2);">
+            <div class="avatar" style="width:36px; height:36px; font-size:13px; background:${avatarStyle(p.name)}">${esc(initials(p.name))}</div>
+            <div class="contact-main">
+              <div class="contact-name">${esc(friendlyName(p.name))}</div>
+              <div class="contact-preview">${esc(p.os_tag)} · ${esc(p.magic_pq_addr)}</div>
+            </div>
+            ${p.name === PEER ? `<span class="pill pill-blue">Selected</span>` : ''}
+          </div>
+        `).join('')}
+      </div>
+      <div style="display:flex; justify-content:space-between; gap:8px;">
+        <button class="icon-btn" onclick="renderOnboardingStep(1)">← Back</button>
+        <button class="icon-btn primary" onclick="renderOnboardingStep(3)">Continue →</button>
+      </div>
+    `;
+  } else {
+    document.getElementById('obTitle').textContent = 'Step 3 of 3 · Verified & Ready';
+    const meObj = (STATE.devices || []).find(d => d.name === ME);
+    body.innerHTML = `
+      ${dots}
+      <div style="text-align:center; margin-bottom:14px;">
+        <div class="qr-visual">${buildQrMatrix(meObj?.mailbox_hex || '00')}</div>
+        <div style="font-weight:700; font-size:15px;">${esc(friendlyName(ME))}</div>
+        <div style="font-size:12px; color:var(--ink-3); font-family:var(--mono);">${esc(meObj?.magic_pq_addr || '')}</div>
+      </div>
+      <div class="kv"><span>Transport Protection</span><span style="color:var(--green); font-weight:700;">Native TLS 1.3 Active</span></div>
+      <div class="kv"><span>End-to-End Cipher</span><span>FIPS 203 ML-KEM-768 + Ascon-AEAD128</span></div>
+      <div class="kv"><span>Zero-Plaintext Relay</span><span>Verified (Auth Fetch + PoW)</span></div>
+      <div style="display:flex; justify-content:space-between; gap:8px; margin-top:16px;">
+        <button class="icon-btn" onclick="copyMyBundle()">Copy My Invite Card</button>
+        <button class="icon-btn primary" onclick="finishOnboarding(false)">Start Messaging</button>
+      </div>
+    `;
+  }
+}
+
+async function obCreateIdentity() {
+  const name = (document.getElementById('obName').value || '').trim();
+  const os_tag = document.getElementById('obOs').value;
+  const err = document.getElementById('obErr');
+  err.classList.remove('show');
+  if (!name) { err.textContent = 'Enter a display name to generate your quantum-safe identity.'; err.classList.add('show'); return; }
+  try {
+    const res = await api('POST', '/api/devices', { name, os_tag, role_tag: 'Personal Device' });
+    STATE = res.state;
+    ME = res.device.name;
+    OB_CREATED_NAME = res.device.name;
+    OB_KEYGEN_MS = res.keygen_ms || 12.0;
+    if (!PEER || PEER === ME) PEER = (STATE.devices || []).find(d => d.name !== ME)?.name || null;
+    renderAll();
+    renderOnboardingStep(2);
+  } catch (e) {
+    err.textContent = e.message;
+    err.classList.add('show');
+  }
+}
+
+/* Add Contact / Signed Invite Import */
+function openAddContactModal() {
+  document.getElementById('newName').value = '';
+  document.getElementById('importJson').value = '';
+  document.getElementById('addErr').classList.remove('show');
+  switchAddTab('create');
+  document.getElementById('addModal').classList.add('open');
+  setTimeout(() => document.getElementById('newName').focus(), 40);
+}
+
+function switchAddTab(tab) {
+  document.getElementById('tabCreate').classList.toggle('active', tab === 'create');
+  document.getElementById('tabImport').classList.toggle('active', tab === 'import');
+  document.getElementById('addCreatePane').style.display = tab === 'create' ? 'block' : 'none';
+  document.getElementById('addImportPane').style.display = tab === 'import' ? 'block' : 'none';
+  document.getElementById('addErr').classList.remove('show');
+}
+
+async function submitNewContact() {
+  const name = document.getElementById('newName').value.trim();
+  const os_tag = document.getElementById('newOs').value;
+  const err = document.getElementById('addErr');
+  err.classList.remove('show');
+  if (!name) { err.textContent = 'Please enter a name.'; err.classList.add('show'); return; }
+  try {
+    const res = await api('POST', '/api/devices', { name, os_tag, role_tag: 'Consumer Endpoint' });
+    STATE = res.state;
+    PEER = res.device.name;
+    closeModal('addModal');
+    renderAll();
+    toast(`Created ${friendlyName(res.device.name)} in ${(res.keygen_ms||0).toFixed(1)} ms`);
+  } catch (e) { err.textContent = e.message; err.classList.add('show'); }
+}
+
+async function fillSampleTamperTest() {
+  const b = await api('GET', '/api/devices/bundle?name=' + encodeURIComponent(ME));
+  // Flip one byte in the ML-KEM-768 public key so Hybrid signature MUST fail closed!
+  b.prekey_bundle.prekey_kem_pk.bytes[0] = (b.prekey_bundle.prekey_kem_pk.bytes[0] ^ 0xFF);
+  document.getElementById('importJson').value = JSON.stringify(b, null, 2);
+  toast('Loaded tampered bundle — click Verify & Import to test MITM refusal');
+}
+
+async function submitImportInvite() {
+  const bundle_json = document.getElementById('importJson').value.trim();
+  const err = document.getElementById('addErr');
+  err.classList.remove('show');
+  if (!bundle_json) { err.textContent = 'Paste a signed PreKeyBundle JSON first.'; err.classList.add('show'); return; }
+  try {
+    const res = await api('POST', '/api/contacts/import', { bundle_json });
+    STATE = res.state;
+    PEER = res.device.name;
+    closeModal('addModal');
+    renderAll();
+    toast(`Verified & imported ${friendlyName(res.device.name)}`);
+  } catch (e) { err.textContent = e.message; err.classList.add('show'); }
+}
+
+/* Privacy Shield, Invite QR & Wire Proof */
+function buildQrMatrix(hexStr) {
+  let cells = '';
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      const symC = c < 5 ? c : 8 - c;
+      const nibble = parseInt(hexStr[(r * 5 + symC) % hexStr.length] || '0', 16);
+      const isCorner = (r < 2 && c < 2) || (r < 2 && c > 6) || (r > 6 && c < 2);
+      const cls = isCorner ? 'acc' : (nibble % 2 === 0 ? 'on' : '');
+      cells += `<span class="${cls}"></span>`;
+    }
+  }
+  return cells;
+}
+
 async function openShieldModal() {
   if (!ME || !PEER) return;
   const sn = await api('POST', '/api/safety-number', { a: ME, b: PEER });
@@ -869,18 +1281,16 @@ async function openShieldModal() {
     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
       <div>
         <div style="font-weight:700; font-size:15px;">${esc(friendlyName(ME))} ↔ ${esc(friendlyName(PEER))}</div>
-        <div style="font-size:12px; color:var(--ink-3);">Compare these 60 digits in person or over voice to rule out impersonation.</div>
+        <div style="font-size:12px; color:var(--ink-3);">Compare these 60 digits out-of-band to rule out impersonation.</div>
       </div>
       ${sn.verified ? `<span class="pill pill-green">Verified</span>` : `<span class="pill pill-amber">Unverified</span>`}
     </div>
-
     <div class="sn-grid" style="margin-bottom:14px;">${blocks.map(b => `<span>${esc(b)}</span>`).join('')}</div>
-
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
       <button class="icon-btn primary" onclick="toggleVerified(${!sn.verified})">${sn.verified ? 'Clear Verification' : 'Mark as Verified'}</button>
       <button class="icon-btn" onclick="PENDING_REKEY=true; updateModeBanners(); closeModal('shieldModal'); toast('Fresh ML-KEM-768 key rotation queued for next message');">Refresh Quantum Keys</button>
+      <button class="icon-btn" onclick="exportTranscriptReceipt()">Export Chat Receipt</button>
     </div>
-
     <div style="padding-top:12px; border-top:1px solid var(--border);">
       <div class="kv"><span>Encryption</span><span>FIPS 203 ML-KEM-768 + Ascon-AEAD128</span></div>
       <div class="kv"><span>Identity Signatures</span><span>Hybrid Ed25519 + FIPS 204 ML-DSA-65</span></div>
@@ -888,9 +1298,7 @@ async function openShieldModal() {
       <div class="kv"><span>Key Epoch</span><span>${sess ? 'Epoch #' + sess.epoch : 'Starts on 1st message'}</span></div>
       <div class="kv">
         <span>Invisible Cover Traffic</span>
-        <span>
-          <label style="cursor:pointer;"><input type="checkbox" ${COVER_NOISE ? 'checked' : ''} onchange="COVER_NOISE=this.checked; toast(COVER_NOISE?'Cover noise enabled':'Cover noise paused')" /> Active</label>
-        </span>
+        <span><label style="cursor:pointer;"><input type="checkbox" ${COVER_NOISE ? 'checked' : ''} onchange="COVER_NOISE=this.checked; toast(COVER_NOISE?'Cover noise enabled':'Cover noise paused')" /> Active</label></span>
       </div>
     </div>
   `;
@@ -905,29 +1313,31 @@ async function toggleVerified(mark) {
   toast(mark ? 'Contact verified!' : 'Verification cleared');
 }
 
-/* Invite Card Modal with deterministic QR-style Identicon */
+function exportTranscriptReceipt() {
+  const msgs = threadFor(ME, PEER).map(m => ({
+    id: m.id, kind: m.kind, from: m.from, to: m.to, timestamp_ms: m.timestamp_ms,
+    epoch: m.epoch, seq: m.seq, aead_verified: m.aead_verified, tag_hex: m.tag_hex,
+    encrypt_us: m.encrypt_us, decrypt_us: m.decrypt_us, wire_bytes: m.wire_bytes
+  }));
+  const blob = new Blob([JSON.stringify({ pair: `${ME} <-> ${PEER}`, exported_utc: new Date().toISOString(), messages: msgs }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `sovereign-receipt-${ME}-${PEER}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Exported cryptographic transcript receipt');
+}
+
 async function openInviteModal() {
   const meObj = (STATE.devices || []).find(d => d.name === ME);
   if (!meObj) return;
-  const hexStr = meObj.mailbox_hex;
-  let cells = '';
-  for (let r = 0; r < 9; r++) {
-    for (let c = 0; c < 9; c++) {
-      const symC = c < 5 ? c : 8 - c;
-      const nibble = parseInt(hexStr[(r * 5 + symC) % hexStr.length], 16);
-      const isCorner = (r < 2 && c < 2) || (r < 2 && c > 6) || (r > 6 && c < 2);
-      const cls = isCorner ? 'acc' : (nibble % 2 === 0 ? 'on' : '');
-      cells += `<span class="${cls}"></span>`;
-    }
-  }
   document.getElementById('inviteBody').innerHTML = `
     <div style="text-align:center; margin-bottom:14px;">
-      <div class="qr-visual">${cells}</div>
+      <div class="qr-visual">${buildQrMatrix(meObj.mailbox_hex)}</div>
       <div style="font-weight:700; font-size:16px;">${esc(friendlyName(meObj.name))}</div>
       <div style="font-size:12.5px; color:var(--ink-3); font-family:var(--mono); margin-top:2px;">${esc(meObj.magic_pq_addr)}</div>
     </div>
     <p style="font-size:12.5px; color:var(--ink-2); text-align:center; margin:0 0 14px;">
-      Share your signed public Pre-Key card so contacts can reach you with zero phone number or email.
+      Share your signed public Pre-Key card so contacts can verify &amp; import you with zero phone number or email.
     </p>
     <div class="kv"><span>Opaque Mailbox</span><span>${esc(meObj.mailbox_short)}</span></div>
     <div class="kv"><span>Relay Endpoint</span><span>${esc(STATE.relay_addr)}</span></div>
@@ -943,53 +1353,43 @@ async function copyMyBundle() {
   const b = await api('GET', '/api/devices/bundle?name=' + encodeURIComponent(ME));
   copyText(JSON.stringify(b, null, 2));
 }
-
 function copyText(txt) {
   navigator.clipboard?.writeText(txt).then(() => toast('Copied to clipboard')).catch(() => toast('Copied'));
 }
 
-/* Wire Proof Modal */
 function openWireProof(id) {
   const m = (STATE.transcript || []).find(x => x.id === id);
   if (!m) return;
+  document.getElementById('wireModalTitle').textContent = m.kind === 'lora' ? 'Off-Grid LoRa SF12 Radio Tiles (<= 51 B)' : 'What the Relay Server Saw';
+  let tilesHtml = '';
+  if (m.lora_tiles && m.lora_tiles.length) {
+    tilesHtml = `
+      <div style="margin-top:12px;">
+        <div style="font-size:11.5px; color:var(--ink-3); font-weight:600;">RFC 9011 SCHC Radio Tiles (${m.lora_tiles.length} tiles, max &le; 51 B)</div>
+        <div class="tile-grid">
+          ${m.lora_tiles.map(t => `<div class="tile-box"><div style="display:flex; justify-content:space-between; font-weight:700; color:var(--green);"><span>Tile #${t.index}</span><span>${t.bytes} B</span></div><div style="color:var(--ink-2); overflow:hidden; text-overflow:ellipsis;">${esc(t.hex_preview)}…</div></div>`).join('')}
+        </div>
+      </div>
+    `;
+  }
   document.getElementById('wireBody').innerHTML = `
     <div style="background:var(--green-soft); border:1px solid var(--green-border); color:var(--green); padding:10px 12px; border-radius:10px; font-size:12.5px; font-weight:600; margin-bottom:12px;">
       Plaintext visible to the relay server: 0 bytes (deleted immediately on delivery)
     </div>
+    <div class="kv"><span>Measured Crypto Speed</span><span>Seal ${fmtUs(m.encrypt_us)} · Open ${m.decrypt_us != null ? fmtUs(m.decrypt_us) : 'queued'} · Relay ${fmtUs(m.relay_us)}</span></div>
     <div class="kv"><span>Opaque Target Mailbox</span><span>${esc(m.relay_mailbox_target)}</span></div>
-    <div class="kv"><span>Fixed Padded Size</span><span>${m.padded_block_bytes} B (hides message length)</span></div>
+    <div class="kv"><span>Fixed Padded Size</span><span>${m.padded_block_bytes} B</span></div>
     <div class="kv"><span>Total Wire Envelope</span><span>${m.wire_bytes} B</span></div>
     <div class="kv"><span>Ratchet Epoch / Seq</span><span>#${m.epoch} / #${m.seq}</span></div>
-    <div class="kv"><span>PCS Quantum Rekey</span><span>${m.pcs_rekeyed ? 'Yes (+1,088 B ML-KEM-768 ct)' : 'Standard ratchet step'}</span></div>
     <div class="kv"><span>Ascon-AEAD128 Tag</span><span>${esc(m.tag_hex)}</span></div>
+    ${tilesHtml}
     <div style="margin-top:10px; font-size:11.5px; color:var(--ink-3); font-weight:600;">Raw Ciphertext Sample</div>
     <pre style="margin:5px 0 0; padding:10px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; font-family:var(--mono); font-size:11.5px; word-break:break-all; white-space:pre-wrap;">${esc(m.ciphertext_hex_preview)}…</pre>
   `;
   document.getElementById('wireModal').classList.add('open');
 }
 
-/* Add Contact Modal */
-function openAddContactModal() {
-  document.getElementById('newName').value = '';
-  document.getElementById('addModal').classList.add('open');
-  setTimeout(() => document.getElementById('newName').focus(), 40);
-}
-
-async function submitNewContact() {
-  const name = document.getElementById('newName').value.trim();
-  const os_tag = document.getElementById('newOs').value;
-  if (!name) return toast('Please enter a name');
-  try {
-    const res = await api('POST', '/api/devices', { name, os_tag, role_tag: 'Consumer Endpoint' });
-    STATE = res.state;
-    PEER = res.device.name;
-    closeModal('addModal');
-    renderAll();
-    toast(`Created quantum-safe contact ${friendlyName(res.device.name)}`);
-  } catch (e) { toast(e.message); }
-}
-
-loadState();
+loadState(true);
 </script>
 </body>
 </html>

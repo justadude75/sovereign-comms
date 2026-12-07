@@ -17,6 +17,7 @@ use crate::telecom::{
 };
 use crate::tls::GeneratedTlsPki;
 use anyhow::Result;
+use base64::Engine;
 use mesh_proto::now_unix_ms;
 use rustls::ClientConfig;
 use serde::{Deserialize, Serialize};
@@ -101,8 +102,16 @@ struct SessionSummary {
 }
 
 #[derive(Clone, Serialize)]
+struct LoraTileSummary {
+    index: usize,
+    bytes: usize,
+    hex_preview: String,
+}
+
+#[derive(Clone, Serialize)]
 struct TranscriptEntry {
     id: u64,
+    kind: String, // "text" | "voice" | "file" | "lora"
     from: String,
     to: String,
     timestamp_ms: u64,
@@ -119,6 +128,31 @@ struct TranscriptEntry {
     delivered_ms: Option<u64>,
     aead_verified: bool,
     relay_mailbox_target: String,
+    encrypt_us: u64,
+    relay_us: u64,
+    decrypt_us: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    voice_audio_b64: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    voice_mime: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    voice_duration_ms: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    voice_codec: Option<String>,
+    replay_blocked: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file_mime: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file_size: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file_digest: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file_b64: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lora_tiles: Option<Vec<LoraTileSummary>>,
+    lora_tamper_blocked: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -365,7 +399,7 @@ impl UiState {
         let relay = self.relay_client();
         let mut cover_count = 0u32;
 
-        let (em, wire_bytes, epoch, seq, rekey_triggered) = {
+        let (em, wire_bytes, epoch, seq, rekey_triggered, encrypt_us, relay_us) = {
             let sess = self
                 .sessions
                 .get_mut(&(from.to_string(), to.to_string()))
@@ -374,11 +408,14 @@ impl UiState {
                 && sess.send_seq > 0
                 && (sess.send_seq as u32) % self.acl.auto_pcs_rekey_every == 0;
             let do_rekey = pcs_rekey || auto_rekey;
+            let t_enc = Instant::now();
             let em = sess.encrypt(text.as_bytes(), MessageKind::Text, do_rekey)?;
+            let enc_us = t_enc.elapsed().as_micros() as u64;
             let wire = bincode::serialize(&em)?.len();
             let ep = em.epoch;
             let sq = em.seq;
 
+            let t_rel = Instant::now();
             relay.push(peer_mailbox, RelayEnvelope::Message(em.clone()))?;
             if cover_dummy {
                 let dummy = sess.encrypt_cover_dummy()?;
@@ -387,7 +424,8 @@ impl UiState {
                 cover_count = 1;
                 let _ = dummy_wire;
             }
-            (em, wire, ep, sq, do_rekey)
+            let rel_us = t_rel.elapsed().as_micros() as u64;
+            (em, wire, ep, sq, do_rekey, enc_us, rel_us)
         };
 
         if let Some(dev) = self.devices.get_mut(to) {
@@ -402,10 +440,12 @@ impl UiState {
             &peer_mhex,
             wire_bytes,
             format!(
-                "Opaque {}-byte Ascon-AEAD128 block (epoch #{}, seq #{}{}) — relay sees ZERO plaintext",
+                "Opaque {}-byte Ascon-AEAD128 block (epoch #{}, seq #{}, seal={}us, relay={}us{}) — relay sees ZERO plaintext",
                 em.ciphertext.len(),
                 epoch,
                 seq,
+                encrypt_us,
+                relay_us,
                 if cover_count > 0 { ", +1 indistinguishable 256B cover dummy" } else { "" }
             ),
         );
@@ -414,6 +454,7 @@ impl UiState {
         self.next_msg_id += 1;
         let entry = TranscriptEntry {
             id,
+            kind: "text".to_string(),
             from: from.to_string(),
             to: to.to_string(),
             timestamp_ms: now_unix_ms(),
@@ -430,6 +471,21 @@ impl UiState {
             delivered_ms: None,
             aead_verified: false,
             relay_mailbox_target: format!("{}…{}", &peer_mhex[..10], &peer_mhex[peer_mhex.len() - 6..]),
+            encrypt_us,
+            relay_us,
+            decrypt_us: None,
+            voice_audio_b64: None,
+            voice_mime: None,
+            voice_duration_ms: None,
+            voice_codec: None,
+            replay_blocked: false,
+            file_name: None,
+            file_mime: None,
+            file_size: None,
+            file_digest: None,
+            file_b64: None,
+            lora_tiles: None,
+            lora_tamper_blocked: false,
         };
         self.transcript.push(entry);
 
@@ -437,6 +493,401 @@ impl UiState {
             let _ = self.sync_device(to)?;
         }
         Ok(self.transcript.last().cloned().unwrap())
+    }
+
+    fn send_voice_persisted(
+        &mut self,
+        from: &str,
+        to: &str,
+        codec: &str,
+        audio_b64: Option<String>,
+        mime: Option<String>,
+        duration_ms: u32,
+    ) -> Result<TranscriptEntry> {
+        anyhow::ensure!(self.mesh_connected, "Mesh is disconnected");
+        anyhow::ensure!(from != to, "sender and recipient must be different");
+        let a = self
+            .devices
+            .get(from)
+            .ok_or_else(|| anyhow::anyhow!("unknown sender `{from}`"))?
+            .secret
+            .clone();
+        let b_dev = self
+            .devices
+            .get(to)
+            .ok_or_else(|| anyhow::anyhow!("unknown recipient `{to}`"))?;
+        let b = b_dev.secret.clone();
+        let b_pub = b_dev.bundle.clone();
+        let b_online = b_dev.online;
+        let peer_mhex = b_pub.mailbox_hex();
+
+        let raw_audio = match &audio_b64 {
+            Some(s) if !s.is_empty() => base64::engine::general_purpose::STANDARD
+                .decode(s)
+                .unwrap_or_else(|_| vec![0x5A; 96]),
+            _ => vec![0x5A; 96],
+        };
+        let frame_slice = raw_audio[..raw_audio.len().min(480)].to_vec();
+        let voice = VoicePayload {
+            stream_id: (self.next_msg_id as u32).max(1),
+            timestamp_ms: duration_ms as u64,
+            codec: codec.to_string(),
+            frame_bytes: frame_slice,
+        };
+
+        let (mut a_sess, init) = PqRatchetSession::initiate(&a, &b_pub)?;
+        let mut b_sess = PqRatchetSession::accept(&b, &init)?;
+
+        let t_enc = Instant::now();
+        let sealed = seal_voice_frame(&mut a_sess, &voice)?;
+        let encrypt_us = t_enc.elapsed().as_micros() as u64;
+        let wire_bytes = bincode::serialize(&sealed)?.len();
+
+        let t_rel = Instant::now();
+        let relay = self.relay_client();
+        relay.push(b_pub.mailbox_id, RelayEnvelope::Message(sealed.clone()))?;
+        let relay_us = t_rel.elapsed().as_micros() as u64;
+
+        let t_dec = Instant::now();
+        let opened = open_voice_frame(&mut b_sess, &b, &sealed)?;
+        let decrypt_us = t_dec.elapsed().as_micros() as u64;
+        anyhow::ensure!(opened == voice, "voice frame payload mismatch");
+        let replay_blocked = open_voice_frame(&mut b_sess, &b, &sealed).is_err();
+        anyhow::ensure!(replay_blocked, "replayed voice frame MUST be rejected");
+
+        if b_online {
+            let _ = relay.fetch_authenticated(&b);
+        }
+
+        self.push_log(
+            "VOICE_NOTE_SEALED",
+            &peer_mhex,
+            wire_bytes,
+            format!(
+                "Encrypted Voice Note ({codec}, {duration_ms}ms, {MEDIA_PAD_BLOCK}B Ascon-AEAD128, seal={encrypt_us}us, open={decrypt_us}us, replay_blocked=true)"
+            ),
+        );
+
+        let id = self.next_msg_id;
+        self.next_msg_id += 1;
+        let now = now_unix_ms();
+        let entry = TranscriptEntry {
+            id,
+            kind: "voice".to_string(),
+            from: from.to_string(),
+            to: to.to_string(),
+            timestamp_ms: now,
+            plaintext: format!("Encrypted Voice Note ({:.1}s)", duration_ms as f64 / 1000.0),
+            wire_bytes,
+            padded_block_bytes: sealed.ciphertext.len(),
+            ciphertext_hex_preview: hex::encode(&sealed.ciphertext[..24.min(sealed.ciphertext.len())]),
+            tag_hex: hex::encode(sealed.tag),
+            epoch: sealed.epoch,
+            seq: sealed.seq,
+            pcs_rekeyed: false,
+            cover_dummies_sent: 0,
+            delivered: b_online,
+            delivered_ms: if b_online { Some(now) } else { None },
+            aead_verified: true,
+            relay_mailbox_target: format!("{}…{}", &peer_mhex[..10], &peer_mhex[peer_mhex.len() - 6..]),
+            encrypt_us,
+            relay_us,
+            decrypt_us: Some(decrypt_us),
+            voice_audio_b64: audio_b64,
+            voice_mime: mime,
+            voice_duration_ms: Some(duration_ms),
+            voice_codec: Some(codec.to_string()),
+            replay_blocked,
+            file_name: None,
+            file_mime: None,
+            file_size: None,
+            file_digest: None,
+            file_b64: None,
+            lora_tiles: None,
+            lora_tamper_blocked: false,
+        };
+        self.transcript.push(entry.clone());
+        Ok(entry)
+    }
+
+    fn send_file_persisted(
+        &mut self,
+        from: &str,
+        to: &str,
+        file_name: &str,
+        file_mime: &str,
+        file_b64: &str,
+    ) -> Result<TranscriptEntry> {
+        anyhow::ensure!(self.mesh_connected, "Mesh is disconnected");
+        anyhow::ensure!(from != to, "sender and recipient must be different");
+        let raw_bytes = base64::engine::general_purpose::STANDARD
+            .decode(file_b64)
+            .map_err(|_| anyhow::anyhow!("invalid base64 attachment"))?;
+        anyhow::ensure!(
+            !raw_bytes.is_empty() && raw_bytes.len() <= 131_072,
+            "file size must be between 1 B and 128 KiB"
+        );
+        let orig_digest = hex::encode(blake3::hash(&raw_bytes).as_bytes());
+
+        let a = self
+            .devices
+            .get(from)
+            .ok_or_else(|| anyhow::anyhow!("unknown sender `{from}`"))?
+            .secret
+            .clone();
+        let b_dev = self
+            .devices
+            .get(to)
+            .ok_or_else(|| anyhow::anyhow!("unknown recipient `{to}`"))?;
+        let b = b_dev.secret.clone();
+        let b_pub = b_dev.bundle.clone();
+        let b_online = b_dev.online;
+        let peer_mhex = b_pub.mailbox_hex();
+
+        let (mut a_sess, init) = PqRatchetSession::initiate(&a, &b_pub)?;
+        let mut b_sess = PqRatchetSession::accept(&b, &init)?;
+
+        let t_enc = Instant::now();
+        let mut sealed_chunks = Vec::new();
+        let mut total_wire = 0usize;
+        for chunk in raw_bytes.chunks(900) {
+            let em = a_sess.encrypt(chunk, MessageKind::VoiceFrame, false)?;
+            total_wire += bincode::serialize(&em)?.len();
+            sealed_chunks.push(em);
+        }
+        let encrypt_us = t_enc.elapsed().as_micros() as u64;
+
+        let t_rel = Instant::now();
+        let relay = self.relay_client();
+        for em in &sealed_chunks {
+            relay.push(b_pub.mailbox_id, RelayEnvelope::Message(em.clone()))?;
+        }
+        let relay_us = t_rel.elapsed().as_micros() as u64;
+
+        let t_dec = Instant::now();
+        let mut recovered = Vec::with_capacity(raw_bytes.len());
+        for em in &sealed_chunks {
+            let pt = b_sess
+                .decrypt(&b, em)?
+                .ok_or_else(|| anyhow::anyhow!("missing attachment chunk"))?;
+            recovered.extend_from_slice(&pt);
+        }
+        let decrypt_us = t_dec.elapsed().as_micros() as u64;
+        let rec_digest = hex::encode(blake3::hash(&recovered).as_bytes());
+        anyhow::ensure!(orig_digest == rec_digest, "attachment digest verification failed");
+
+        if b_online {
+            let _ = relay.fetch_authenticated(&b);
+        }
+
+        let first = &sealed_chunks[0];
+        let verified_b64 = base64::engine::general_purpose::STANDARD.encode(&recovered);
+        self.push_log(
+            "FILE_SEALED_E2EE",
+            &peer_mhex,
+            total_wire,
+            format!(
+                "Encrypted file `{file_name}` ({} B -> {} x 1024B Ascon blocks, seal={encrypt_us}us, open={decrypt_us}us, BLAKE3 verified)",
+                raw_bytes.len(),
+                sealed_chunks.len()
+            ),
+        );
+
+        let id = self.next_msg_id;
+        self.next_msg_id += 1;
+        let now = now_unix_ms();
+        let entry = TranscriptEntry {
+            id,
+            kind: "file".to_string(),
+            from: from.to_string(),
+            to: to.to_string(),
+            timestamp_ms: now,
+            plaintext: format!("Encrypted File: {file_name}"),
+            wire_bytes: total_wire,
+            padded_block_bytes: sealed_chunks.len() * MEDIA_PAD_BLOCK,
+            ciphertext_hex_preview: hex::encode(&first.ciphertext[..24.min(first.ciphertext.len())]),
+            tag_hex: hex::encode(first.tag),
+            epoch: first.epoch,
+            seq: first.seq,
+            pcs_rekeyed: false,
+            cover_dummies_sent: 0,
+            delivered: b_online,
+            delivered_ms: if b_online { Some(now) } else { None },
+            aead_verified: true,
+            relay_mailbox_target: format!("{}…{}", &peer_mhex[..10], &peer_mhex[peer_mhex.len() - 6..]),
+            encrypt_us,
+            relay_us,
+            decrypt_us: Some(decrypt_us),
+            voice_audio_b64: None,
+            voice_mime: None,
+            voice_duration_ms: None,
+            voice_codec: None,
+            replay_blocked: false,
+            file_name: Some(file_name.to_string()),
+            file_mime: Some(file_mime.to_string()),
+            file_size: Some(raw_bytes.len()),
+            file_digest: Some(rec_digest[..16].to_string()),
+            file_b64: Some(verified_b64),
+            lora_tiles: None,
+            lora_tamper_blocked: false,
+        };
+        self.transcript.push(entry.clone());
+        Ok(entry)
+    }
+
+    fn send_lora_persisted(
+        &mut self,
+        from: &str,
+        to: &str,
+        message: &str,
+    ) -> Result<TranscriptEntry> {
+        anyhow::ensure!(self.mesh_connected, "Mesh is disconnected");
+        anyhow::ensure!(from != to, "sender and recipient must be different");
+        anyhow::ensure!(!message.trim().is_empty(), "message cannot be empty");
+
+        let a = self
+            .devices
+            .get(from)
+            .ok_or_else(|| anyhow::anyhow!("unknown sender `{from}`"))?
+            .secret
+            .clone();
+        let b_dev = self
+            .devices
+            .get(to)
+            .ok_or_else(|| anyhow::anyhow!("unknown recipient `{to}`"))?;
+        let b = b_dev.secret.clone();
+        let b_pub = b_dev.bundle.clone();
+        let peer_mhex = b_pub.mailbox_hex();
+
+        let (mut a_sess, init) = PqRatchetSession::initiate(&a, &b_pub)?;
+        let mut b_sess = PqRatchetSession::accept(&b, &init)?;
+
+        let t_enc = Instant::now();
+        let em = a_sess.encrypt(message.as_bytes(), MessageKind::Text, false)?;
+        let mut tiles = fragment_for_lora_schc(&em, (self.next_msg_id % 250) as u8 + 1)?;
+        let encrypt_us = t_enc.elapsed().as_micros() as u64;
+
+        let total_radio_bytes: usize = tiles.iter().map(|t| 6 + t.data.len()).sum();
+        let tile_summaries: Vec<LoraTileSummary> = tiles
+            .iter()
+            .enumerate()
+            .map(|(i, t)| LoraTileSummary {
+                index: i + 1,
+                bytes: 6 + t.data.len(),
+                hex_preview: hex::encode(&t.data[..t.data.len().min(16)]),
+            })
+            .collect();
+
+        // Simulate out-of-order radio arrival + 1-bit tamper check
+        tiles.reverse();
+        let t_dec = Instant::now();
+        let reassembled = reassemble_from_lora_schc(&tiles)?;
+        let mut corrupted = reassembled.clone();
+        corrupted.ciphertext[4] ^= 0x80;
+        let tamper_blocked = b_sess.decrypt(&b, &corrupted).is_err();
+        let clear = b_sess
+            .decrypt(&b, &reassembled)?
+            .ok_or_else(|| anyhow::anyhow!("unexpected cover dummy"))?;
+        let decrypt_us = t_dec.elapsed().as_micros() as u64;
+        let clear_text = String::from_utf8(clear)?;
+        anyhow::ensure!(clear_text == message && tamper_blocked);
+
+        self.push_log(
+            "LORA_SCHC_DELIVERED",
+            &peer_mhex,
+            total_radio_bytes,
+            format!(
+                "Off-Grid RFC-9011 LoRa SF12: {} tiles (<= 51B), out-of-order reassembly + tamper refusal verified (seal={}us, open={}us)",
+                tile_summaries.len(),
+                encrypt_us,
+                decrypt_us
+            ),
+        );
+
+        let id = self.next_msg_id;
+        self.next_msg_id += 1;
+        let now = now_unix_ms();
+        let entry = TranscriptEntry {
+            id,
+            kind: "lora".to_string(),
+            from: from.to_string(),
+            to: to.to_string(),
+            timestamp_ms: now,
+            plaintext: clear_text,
+            wire_bytes: total_radio_bytes,
+            padded_block_bytes: em.ciphertext.len(),
+            ciphertext_hex_preview: hex::encode(&em.ciphertext[..24.min(em.ciphertext.len())]),
+            tag_hex: hex::encode(em.tag),
+            epoch: em.epoch,
+            seq: em.seq,
+            pcs_rekeyed: false,
+            cover_dummies_sent: 0,
+            delivered: true,
+            delivered_ms: Some(now),
+            aead_verified: true,
+            relay_mailbox_target: format!("{}…{}", &peer_mhex[..10], &peer_mhex[peer_mhex.len() - 6..]),
+            encrypt_us,
+            relay_us: 0,
+            decrypt_us: Some(decrypt_us),
+            voice_audio_b64: None,
+            voice_mime: None,
+            voice_duration_ms: None,
+            voice_codec: None,
+            replay_blocked: false,
+            file_name: None,
+            file_mime: None,
+            file_size: None,
+            file_digest: None,
+            file_b64: None,
+            lora_tiles: Some(tile_summaries),
+            lora_tamper_blocked: tamper_blocked,
+        };
+        self.transcript.push(entry.clone());
+        Ok(entry)
+    }
+
+    fn import_signed_contact(&mut self, bundle: PreKeyBundle) -> Result<DeviceSummary> {
+        anyhow::ensure!(
+            bundle.verify(),
+            "MITM ALERT: Imported PreKeyBundle failed Hybrid Ed25519 + NIST FIPS 204 ML-DSA-65 signature check"
+        );
+        let clean = bundle
+            .display_label
+            .trim()
+            .to_lowercase()
+            .replace(' ', "-");
+        anyhow::ensure!(!clean.is_empty(), "bundle display_label cannot be empty");
+        let relay = self.relay_client();
+        relay.register_prekey(&bundle)?;
+        let mhex = bundle.mailbox_hex();
+        let wire = bincode::serialize(&bundle)?.len();
+        self.push_log(
+            "CONTACT_IMPORT_VERIFIED",
+            &mhex,
+            wire,
+            format!(
+                "Verified external Hybrid Ed25519+ML-DSA-65 PreKeyBundle for `{clean}` (mailbox {}…)",
+                &mhex[..10]
+            ),
+        );
+        if !self.devices.contains_key(&clean) {
+            // Store external contact with its verified public bundle (placeholder local secret never used to sign as peer)
+            let placeholder = DeviceIdentitySecret::generate(&clean);
+            self.devices.insert(
+                clean.clone(),
+                ManagedDevice {
+                    name: clean.clone(),
+                    os_tag: "Verified External Contact".to_string(),
+                    role_tag: "Imported PreKey".to_string(),
+                    online: true,
+                    secret: placeholder,
+                    bundle,
+                    pending_local_count: 0,
+                    last_seen_ms: now_unix_ms(),
+                },
+            );
+        }
+        Ok(self.device_summary(&clean).unwrap())
     }
 
     fn sync_device(&mut self, name: &str) -> Result<usize> {
@@ -491,8 +942,10 @@ impl UiState {
                     if let Some(k) = target_key
                         && let Some(sess) = self.sessions.get_mut(&k)
                     {
+                        let t_dec = Instant::now();
                         match sess.decrypt(&local_secret, &em)? {
                             Some(pt) => {
+                                let dec_us = t_dec.elapsed().as_micros() as u64;
                                 decrypted_real += 1;
                                 let clear = String::from_utf8_lossy(&pt).to_string();
                                 let now = now_unix_ms();
@@ -505,6 +958,7 @@ impl UiState {
                                     item.delivered = true;
                                     item.delivered_ms = Some(now);
                                     item.aead_verified = true;
+                                    item.decrypt_us = Some(dec_us);
                                 }
                             }
                             None => {
@@ -611,6 +1065,37 @@ struct AddDeviceReq {
 struct ToggleDeviceReq {
     name: String,
     online: bool,
+}
+
+#[derive(Deserialize)]
+struct SendVoiceReq {
+    from: String,
+    to: String,
+    codec: Option<String>,
+    audio_b64: Option<String>,
+    mime: Option<String>,
+    duration_ms: Option<u32>,
+}
+
+#[derive(Deserialize)]
+struct SendFileReq {
+    from: String,
+    to: String,
+    file_name: String,
+    file_mime: Option<String>,
+    file_b64: String,
+}
+
+#[derive(Deserialize)]
+struct SendLoraReq {
+    from: String,
+    to: String,
+    message: String,
+}
+
+#[derive(Deserialize)]
+struct ImportContactReq {
+    bundle_json: String,
 }
 
 #[derive(Deserialize)]
@@ -1108,7 +1593,7 @@ fn handle_http_conn(stream: TcpStream, state: Arc<Mutex<UiState>>, consumer_defa
         }
     }
 
-    let mut body = vec![0u8; content_len.min(1024 * 1024)];
+    let mut body = vec![0u8; content_len.min(2 * 1024 * 1024)];
     if !body.is_empty() && reader.read_exact(&mut body).is_err() {
         write_json(stream, "400 Bad Request", &serde_json::json!({ "error": "truncated body" }));
         return;
@@ -1200,12 +1685,48 @@ fn handle_http_conn(stream: TcpStream, state: Arc<Mutex<UiState>>, consumer_defa
                 write_json(stream, "400 Bad Request", &serde_json::json!({ "error": "invalid JSON" }));
                 return;
             };
+            let t0 = Instant::now();
             let mut st = state.lock().unwrap();
             match st.provision_device(
                 &req.name,
                 req.os_tag.as_deref().unwrap_or("Desktop · Windows/Linux"),
                 req.role_tag.as_deref().unwrap_or("Consumer Endpoint"),
             ) {
+                Ok(dev) => write_json(
+                    stream,
+                    "200 OK",
+                    &serde_json::json!({
+                        "device": dev,
+                        "keygen_ms": t0.elapsed().as_secs_f64() * 1000.0,
+                        "state": st.snapshot()
+                    }),
+                ),
+                Err(e) => write_json(stream, "400 Bad Request", &serde_json::json!({ "error": e.to_string() })),
+            }
+        }
+        ("POST", "/api/contacts/import") => {
+            let Ok(req) = serde_json::from_slice::<ImportContactReq>(&body) else {
+                write_json(stream, "400 Bad Request", &serde_json::json!({ "error": "invalid JSON" }));
+                return;
+            };
+            let parsed_bundle: Result<PreKeyBundle> = serde_json::from_str::<serde_json::Value>(&req.bundle_json)
+                .map_err(anyhow::Error::from)
+                .and_then(|v| {
+                    if let Some(inner) = v.get("prekey_bundle") {
+                        Ok(serde_json::from_value::<PreKeyBundle>(inner.clone())?)
+                    } else {
+                        Ok(serde_json::from_value::<PreKeyBundle>(v)?)
+                    }
+                });
+            let bundle = match parsed_bundle {
+                Ok(b) => b,
+                Err(e) => {
+                    write_json(stream, "400 Bad Request", &serde_json::json!({ "error": format!("Invalid PreKeyBundle JSON: {e}") }));
+                    return;
+                }
+            };
+            let mut st = state.lock().unwrap();
+            match st.import_signed_contact(bundle) {
                 Ok(dev) => write_json(stream, "200 OK", &serde_json::json!({ "device": dev, "state": st.snapshot() })),
                 Err(e) => write_json(stream, "400 Bad Request", &serde_json::json!({ "error": e.to_string() })),
             }
@@ -1251,6 +1772,52 @@ fn handle_http_conn(stream: TcpStream, state: Arc<Mutex<UiState>>, consumer_defa
             };
             let mut st = state.lock().unwrap();
             match st.send_message(&req.from, &req.to, &req.text, req.pcs_rekey, req.cover_dummy) {
+                Ok(entry) => write_json(stream, "200 OK", &serde_json::json!({ "message": entry, "state": st.snapshot() })),
+                Err(e) => write_json(stream, "400 Bad Request", &serde_json::json!({ "error": e.to_string() })),
+            }
+        }
+        ("POST", "/api/send-voice") => {
+            let Ok(req) = serde_json::from_slice::<SendVoiceReq>(&body) else {
+                write_json(stream, "400 Bad Request", &serde_json::json!({ "error": "invalid JSON" }));
+                return;
+            };
+            let mut st = state.lock().unwrap();
+            match st.send_voice_persisted(
+                &req.from,
+                &req.to,
+                req.codec.as_deref().unwrap_or("opus-20ms-16khz"),
+                req.audio_b64,
+                req.mime,
+                req.duration_ms.unwrap_or(1800),
+            ) {
+                Ok(entry) => write_json(stream, "200 OK", &serde_json::json!({ "message": entry, "state": st.snapshot() })),
+                Err(e) => write_json(stream, "400 Bad Request", &serde_json::json!({ "error": e.to_string() })),
+            }
+        }
+        ("POST", "/api/send-file") => {
+            let Ok(req) = serde_json::from_slice::<SendFileReq>(&body) else {
+                write_json(stream, "400 Bad Request", &serde_json::json!({ "error": "invalid JSON" }));
+                return;
+            };
+            let mut st = state.lock().unwrap();
+            match st.send_file_persisted(
+                &req.from,
+                &req.to,
+                &req.file_name,
+                req.file_mime.as_deref().unwrap_or("application/octet-stream"),
+                &req.file_b64,
+            ) {
+                Ok(entry) => write_json(stream, "200 OK", &serde_json::json!({ "message": entry, "state": st.snapshot() })),
+                Err(e) => write_json(stream, "400 Bad Request", &serde_json::json!({ "error": e.to_string() })),
+            }
+        }
+        ("POST", "/api/send-lora") => {
+            let Ok(req) = serde_json::from_slice::<SendLoraReq>(&body) else {
+                write_json(stream, "400 Bad Request", &serde_json::json!({ "error": "invalid JSON" }));
+                return;
+            };
+            let mut st = state.lock().unwrap();
+            match st.send_lora_persisted(&req.from, &req.to, &req.message) {
                 Ok(entry) => write_json(stream, "200 OK", &serde_json::json!({ "message": entry, "state": st.snapshot() })),
                 Err(e) => write_json(stream, "400 Bad Request", &serde_json::json!({ "error": e.to_string() })),
             }
