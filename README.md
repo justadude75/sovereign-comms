@@ -1,11 +1,11 @@
-# Sovereign Mesh Edge & Sovereign Comms (`v1.1.0`)
+﻿# Sovereign Mesh Edge & Sovereign Comms (`v1.1.0`)
 
-[![Release](https://img.shields.io/badge/release-v1.1.0-2563eb.svg)](https://github.com/OWNER/REPO/releases/tag/v1.1.0)
+[![Release](https://img.shields.io/badge/release-v1.1.0-2563eb.svg)](https://github.com/justadude75/sovereign-comms/releases/tag/v1.1.0)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-059669.svg)](LICENSE)
 [![Crypto](https://img.shields.io/badge/PQC-FIPS%20203%20%2B%20FIPS%20204%20%2B%20SP%20800--232-111827.svg)](#cryptographic-primitives)
 [![Transport](https://img.shields.io/badge/transport-TLS%201.3%20%2B%20LoRa%20SF12%20SCHC-059669.svg)](#public-internet-deployment)
 
-**Open-standard post-quantum communications, zero-plaintext blind relaying, and ultra-compact constrained-radio edge cryptography — permissively licensed (`MIT OR Apache-2.0`) for mass adoption.**
+**Open-standard post-quantum communications, zero-plaintext blind relaying, and ultra-compact constrained-radio edge cryptography â€” permissively licensed (`MIT OR Apache-2.0`) for mass adoption.**
 
 ---
 
@@ -15,11 +15,11 @@ Modern messaging, voice, and IoT/radio stacks still rely on classical key exchan
 
 This repository delivers two battle-tested, zero-dependency Rust + C11 building blocks ready for immediate public deployment:
 
-1. **Sovereign Comms (`sovereign-comms`)** — A single-binary **Post-Quantum Consumer Messaging & Telecom Suite** with:
+1. **Sovereign Comms (`sovereign-comms`)** â€” A single-binary **Post-Quantum Consumer Messaging & Telecom Suite** with:
    - An embedded **Tailscale-style Local Control Plane UI** (`sovereign-comms ui`)
    - A public-internet hardened **Blind PQ Relay** (native **TLS 1.3**, Hybrid PQ **Authenticated Mailbox Fetch**, adaptive **BLAKE3 Hashcash Proof-of-Work**, per-IP sliding-window **Rate Limiting**, zero-content mobile push wakeups, and zero-PII `/healthz` + Prometheus `/metrics`)
    - 1-RTT **NIST FIPS 203 `ML-KEM-768`** handshakes, **Post-Compromise Security (PCS)** live rekeying, 60-digit **Safety Numbers**, fixed `256 B` / `1024 B` traffic padding, indistinguishable cover dummies, replay-protected **20 ms encrypted voice frames**, and **`51 B` RFC 9011 LoRa SF12 SCHC** radio framing.
-2. **Sovereign Mesh Edge SDK (`mesh-edge` + `mesh-proto`)** — A zero-bloat Tier-0 cryptographic emitter (`Rust`, `C99/C11` FFI `cdylib`/`staticlib`, and zero-dependency `Python ctypes`) emitting:
+2. **Sovereign Mesh Edge SDK (`mesh-edge` + `mesh-proto`)** â€” A zero-bloat Tier-0 cryptographic emitter (`Rust`, `C99/C11` FFI `cdylib`/`staticlib`, and zero-dependency `Python ctypes`) emitting:
    - **`48 B` fixed Track 2 PASTA-3 frames** (fits inside a single LoRaWAN SF12 `51 B` payload!)
    - **`<= 124 B` Track 1 Ascon-AEAD128 + Ed25519 frames** (single LoRa SF7 packet or RFC 9011 `51 B` SCHC tiles)
 
@@ -29,7 +29,7 @@ This repository delivers two battle-tested, zero-dependency Rust + C11 building 
 
 ### A. Launch Sovereign Comms (Tailscale-Style Control Plane + TLS 1.3 Blind Relay)
 
-Download `sovereign-mesh-comms-v1.1.0-<platform>.zip` from [Releases](https://github.com/OWNER/REPO/releases/tag/v1.1.0), or build from source:
+Download `sovereign-mesh-comms-v1.1.0-<platform>.zip` from [Releases](https://github.com/justadude75/sovereign-comms/releases/tag/v1.1.0), or build from source:
 
 ```bash
 cargo build --release -p mesh-comms
@@ -37,7 +37,7 @@ cargo build --release -p mesh-comms
 ```
 
 Open **http://127.0.0.1:8788/** to:
-- Provision Post-Quantum devices (`MagicPQ` addresses + opaque 32-byte BLAKE3 mailboxes — zero phone numbers or emails)
+- Provision Post-Quantum devices (`MagicPQ` addresses + opaque 32-byte BLAKE3 mailboxes â€” zero phone numbers or emails)
 - Verify **60-digit Safety Numbers** in the slide-over Device Inspector
 - Exchange E2E encrypted messages with **PCS ML-KEM-768 rekeying**, cover traffic, and a live **"What the Blind Relay Saw"** wire inspector proving `0 bytes` of plaintext exposure
 - Test real-time **20 ms encrypted voice frames** (with replay rejection) and **`51 B` LoRa SF12 SCHC** tile fragmentation (with out-of-order reassembly & 1-bit tamper refusal)
@@ -83,7 +83,7 @@ flowchart LR
 | --- | --- | --- |
 | **Post-Quantum KEM** | Exact `ML-KEM-768` (`1,184 B` ek, `1,088 B` ct) | **NIST FIPS 203** (`SHA3-256`, `SHA3-512`, `SHAKE128/256`, constant-time FO implicit rejection) |
 | **Hybrid Signatures** | `Ed25519 + ML-DSA-65` (fail-closed dual verify) | **RFC 8032 + NIST FIPS 204** |
-| **Authenticated Encryption** | `Ascon-AEAD128` + BLAKE3 symmetric chain ratchet | **NIST SP 800-232** · `ZeroizeOnDrop` · fixed `256 B` / `1024 B` padding |
+| **Authenticated Encryption** | `Ascon-AEAD128` + BLAKE3 symmetric chain ratchet | **NIST SP 800-232** Â· `ZeroizeOnDrop` Â· fixed `256 B` / `1024 B` padding |
 | **Transport Security** | Native `TLS 1.3` only (`rustls 0.23` + `ring`) | Let's Encrypt PEMs or built-in pure-Rust Ed25519 X.509 v3 (`tls-init`) |
 | **Abuse & Drain Defense** | Hybrid PQ `Fetch` Auth + BLAKE3 Hashcash PoW + Per-IP Rate Limits | Zero-CAPTCHA spam defense; unauthorized mailbox drains refused fail-closed |
 | **Constrained Radio** | `48 B` PASTA-3 + `<= 51 B` SCHC tile fragmentation | **RFC 9011** LoRaWAN SF12 / satellite compatible |
@@ -110,10 +110,10 @@ Production manifests and runbook live in [deploy/comms/](deploy/comms/):
 
 ## Workspace Crates & Bindings
 
-- [`crates/mesh-proto`](crates/mesh-proto) — Wire schemas, NIST FIPS 203 `ML-KEM-768`, Hybrid `Ed25519 + FIPS 204 ML-DSA-65`, NIST SP 800-232 `Ascon-AEAD128`, sensor-side symmetric PASTA-3, traffic shaping.
-- [`crates/mesh-edge`](crates/mesh-edge) — Tier-0 LoRa/Edge SDK (`rlib` + `cdylib` + `staticlib` + [`include/sovereign_mesh_edge.h`](crates/mesh-edge/include/sovereign_mesh_edge.h)).
-- [`crates/mesh-comms`](crates/mesh-comms) — Sovereign Comms library, CLI, Tailscale-style Control Plane UI, and public-internet Blind PQ Relay.
-- [`bindings/c`](bindings/c) & [`bindings/python`](bindings/python) — C99/C11 CMake/pkg-config examples and zero-dependency Python `ctypes` bindings.
+- [`crates/mesh-proto`](crates/mesh-proto) â€” Wire schemas, NIST FIPS 203 `ML-KEM-768`, Hybrid `Ed25519 + FIPS 204 ML-DSA-65`, NIST SP 800-232 `Ascon-AEAD128`, sensor-side symmetric PASTA-3, traffic shaping.
+- [`crates/mesh-edge`](crates/mesh-edge) â€” Tier-0 LoRa/Edge SDK (`rlib` + `cdylib` + `staticlib` + [`include/sovereign_mesh_edge.h`](crates/mesh-edge/include/sovereign_mesh_edge.h)).
+- [`crates/mesh-comms`](crates/mesh-comms) â€” Sovereign Comms library, CLI, Tailscale-style Control Plane UI, and public-internet Blind PQ Relay.
+- [`bindings/c`](bindings/c) & [`bindings/python`](bindings/python) â€” C99/C11 CMake/pkg-config examples and zero-dependency Python `ctypes` bindings.
 
 ---
 
@@ -124,3 +124,4 @@ This repository publishes the complete open-standard Tier 1 edge protocol, post-
 ## License
 
 Dual-licensed under **MIT** or **Apache-2.0** at your option. See [LICENSE](LICENSE).
+
