@@ -307,7 +307,7 @@ impl BlindSaasState {
 
 fn write_http(mut stream: TcpStream, status: &str, content_type: &str, body: &[u8]) {
     let header = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nCross-Origin-Opener-Policy: same-origin\r\nPermissions-Policy: camera=(), geolocation=(), microphone=(self)\r\nConnection: close\r\n\r\n",
         body.len()
     );
     let _ = stream.write_all(header.as_bytes());
@@ -433,7 +433,20 @@ fn handle_saas_conn(
         }
         ("GET", "/healthz") => {
             let stats = state.lock().unwrap().stats();
-            write_json(stream, "200 OK", &serde_json::json!({ "status": "ok", "stats": stats }));
+            write_json(stream, "200 OK", &serde_json::json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION"), "stats": stats }));
+            return;
+        }
+        ("GET", "/readyz") => {
+            write_json(
+                stream,
+                "200 OK",
+                &serde_json::json!({
+                    "ready": true,
+                    "version": env!("CARGO_PKG_VERSION"),
+                    "private_keys_held": 0,
+                    "plaintext_stored_bytes": 0,
+                }),
+            );
             return;
         }
         ("GET", "/metrics") => {
