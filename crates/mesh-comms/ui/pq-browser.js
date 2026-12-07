@@ -831,3 +831,217 @@ export function runBrowserCryptoSelfTest() {
     self_test_ms: Number((performance.now() - t0).toFixed(1)),
   };
 }
+
+// ---------------------------------------------------------------------------
+// 5. Persistent Encrypted IndexedDB Key Vault (WebAuthn Passkey PRF + PBKDF2)
+// ---------------------------------------------------------------------------
+
+const VAULT_DB_NAME = 'sovereign_pq_vault_v2';
+const VAULT_STORE = 'encrypted_vault';
+const VAULT_KEY_ID = 'primary_identity_vault';
+
+function openVaultDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(VAULT_DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(VAULT_STORE)) {
+        db.createObjectStore(VAULT_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function deriveVaultAesKey(secretMaterialBytes, saltBytes, isPassphrase) {
+  if (isPassphrase) {
+    const baseKey = await crypto.subtle.importKey('raw', secretMaterialBytes, 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: saltBytes, iterations: 310000, hash: 'SHA-256' },
+      baseKey,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  }
+  // WebAuthn Passkey PRF output -> HKDF-SHA256 -> AES-256-GCM
+  const hkdfKey = await crypto.subtle.importKey('raw', secretMaterialBytes, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt: saltBytes, info: new TextEncoder().encode('SMESH-PASSKEY-PRF-VAULT-V2') },
+    hkdfKey,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+/**
+ * Attempt hardware Passkey (WebAuthn PRF extension) key derivation; falls back cleanly if unavailable.
+ */
+export async function derivePasskeyPrfMaterial(credentialIdB64 = null, displayName = 'Sovereign User') {
+  if (!window.PublicKeyCredential || !navigator.credentials) {
+    throw new Error('WebAuthn Passkeys not supported in this browser');
+  }
+  const prfSalt = new TextEncoder().encode('SOVEREIGN-PQ-VAULT-PRF-SALT-V2!!');
+  if (!credentialIdB64) {
+    const userId = crypto.getRandomValues(new Uint8Array(16));
+    const cred = await navigator.credentials.create({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        rp: { name: 'Sovereign Zero-Trust Messenger', id: location.hostname || 'localhost' },
+        user: { id: userId, name: displayName, displayName },
+        pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
+        authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
+        extensions: { prf: { eval: { first: prfSalt } } },
+      },
+    });
+    const ext = cred.getClientExtensionResults?.();
+    const prfBytes = ext?.prf?.results?.first;
+    if (!prfBytes) throw new Error('Authenticator did not return PRF output — use Passphrase Vault fallback');
+    return {
+      credentialIdB64: u8ToB64(new Uint8Array(cred.rawId)),
+      material: new Uint8Array(prfBytes),
+    };
+  }
+  const assertion = await navigator.credentials.get({
+    publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rpId: location.hostname || 'localhost',
+      allowCredentials: [{ type: 'public-key', id: b64ToU8(credentialIdB64) }],
+      userVerification: 'required',
+      extensions: { prf: { eval: { first: prfSalt } } },
+    },
+  });
+  const ext = assertion.getClientExtensionResults?.();
+  const prfBytes = ext?.prf?.results?.first;
+  if (!prfBytes) throw new Error('Passkey PRF assertion missing output');
+  return { credentialIdB64, material: new Uint8Array(prfBytes) };
+}
+
+export async function saveEncryptedIndexedDbVault(payloadObj, { passphrase = null, passkeyMaterial = null, credentialIdB64 = null }) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const isPass = !!passphrase && !passkeyMaterial;
+  const rawMat = isPass ? new TextEncoder().encode(passphrase) : passkeyMaterial;
+  const aesKey = await deriveVaultAesKey(rawMat, salt, isPass);
+  const pt = new TextEncoder().encode(JSON.stringify(payloadObj));
+  const ctBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aesKey, pt);
+  const record = {
+    v: 2,
+    mode: isPass ? 'pbkdf2-aes256gcm' : 'webauthn-prf-aes256gcm',
+    credentialIdB64: credentialIdB64 || null,
+    salt_b64: u8ToB64(salt),
+    iv_b64: u8ToB64(iv),
+    ct_b64: u8ToB64(new Uint8Array(ctBuf)),
+    saved_ms: Date.now(),
+  };
+  const db = await openVaultDb();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(VAULT_STORE, 'readwrite');
+    tx.objectStore(VAULT_STORE).put(record, VAULT_KEY_ID);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+  return { mode: record.mode, saved_ms: record.saved_ms, bytes: ctBuf.byteLength };
+}
+
+export async function inspectIndexedDbVaultMeta() {
+  const db = await openVaultDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(VAULT_STORE, 'readonly');
+    const req = tx.objectStore(VAULT_STORE).get(VAULT_KEY_ID);
+    req.onsuccess = () => {
+      const r = req.result;
+      if (!r) return resolve(null);
+      resolve({ mode: r.mode, credentialIdB64: r.credentialIdB64, saved_ms: r.saved_ms });
+    };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function unlockEncryptedIndexedDbVault({ passphrase = null, passkeyMaterial = null }) {
+  const db = await openVaultDb();
+  const record = await new Promise((resolve, reject) => {
+    const tx = db.transaction(VAULT_STORE, 'readonly');
+    const req = tx.objectStore(VAULT_STORE).get(VAULT_KEY_ID);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  if (!record) throw new Error('No persisted IndexedDB vault found');
+  const isPass = record.mode === 'pbkdf2-aes256gcm';
+  const rawMat = isPass ? new TextEncoder().encode(passphrase || '') : passkeyMaterial;
+  const aesKey = await deriveVaultAesKey(rawMat, b64ToU8(record.salt_b64), isPass);
+  const ptBuf = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: b64ToU8(record.iv_b64) },
+    aesKey,
+    b64ToU8(record.ct_b64)
+  );
+  return JSON.parse(new TextDecoder().decode(new Uint8Array(ptBuf)));
+}
+
+export async function wipeEncryptedIndexedDbVault() {
+  const db = await openVaultDb();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(VAULT_STORE, 'readwrite');
+    tx.objectStore(VAULT_STORE).delete(VAULT_KEY_ID);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 6. E2EE WebRTC SFrame Media Key Derivation (from ML-KEM-768 Shared Secret)
+// ---------------------------------------------------------------------------
+
+export async function deriveWebRtcSFrameKey(peerCard) {
+  const peerEk = b64ToU8(peerCard.kem_ek_b64);
+  const { ct: kemCt, shared } = mlKem768Encaps(peerEk);
+  const sframeKeyBytes = sha3_256(concatU8(new TextEncoder().encode('SMESH-WEBRTC-SFRAME-V1\0'), shared)).subarray(0, 16);
+  const aesKey = await crypto.subtle.importKey('raw', sframeKeyBytes, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  return {
+    kem_ct_b64: u8ToB64(kemCt),
+    sframe_key_b64: u8ToB64(sframeKeyBytes),
+    aesKey,
+    fingerprint: u8ToHex(sha3_256(sframeKeyBytes)).slice(0, 16),
+  };
+}
+
+export async function importWebRtcSFrameKey(sframeKeyB64) {
+  const raw = b64ToU8(sframeKeyB64);
+  const aesKey = await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  return { aesKey, fingerprint: u8ToHex(sha3_256(raw)).slice(0, 16) };
+}
+
+/**
+ * Encrypt/decrypt encoded WebRTC RTP frames (SFrame-style AES-128-GCM) inside Insertable Streams.
+ */
+export function attachSFrameTransform(encodedStreams, aesKey, isSender) {
+  const { readable, writable } = encodedStreams;
+  let frameCounter = 0;
+  const transform = new TransformStream({
+    async transform(encodedFrame, controller) {
+      try {
+        const data = new Uint8Array(encodedFrame.data);
+        if (isSender) {
+          const iv = new Uint8Array(12);
+          new DataView(iv.buffer).setUint32(8, ++frameCounter, false);
+          const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aesKey, data));
+          const framed = new Uint8Array(12 + ct.length);
+          framed.set(iv, 0);
+          framed.set(ct, 12);
+          encodedFrame.data = framed.buffer;
+        } else if (data.length > 28) {
+          const iv = data.subarray(0, 12);
+          const ct = data.subarray(12);
+          const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, aesKey, ct);
+          encodedFrame.data = pt;
+        }
+        controller.enqueue(encodedFrame);
+      } catch {
+        // Fail closed: drop unauthenticated media frame
+      }
+    },
+  });
+  readable.pipeThrough(transform).pipeTo(writable).catch(() => {});
+}

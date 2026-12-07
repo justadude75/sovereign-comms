@@ -1,6 +1,6 @@
 ﻿[workspace]
 resolver = "2"
-exclude = ["vendor/plonky3"]
+exclude = ["vendor/plonky3", "crates/mesh-wasm"]
 members = [
     "crates/mesh-proto",
     "crates/mesh-edge",

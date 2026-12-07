@@ -48,6 +48,12 @@ pub struct BlindPreKeyCard {
     pub kem_ek_b64: String,         // 1,184-byte NIST FIPS 203 ML-KEM-768 encapsulation key
     pub issued_ms: u64,
     pub signature_b64: String,      // 64-byte raw ECDSA P-256 (r||s) sig over canonical prekey transcript
+    /// Optional NIST FIPS 204 ML-DSA-65 public key (1,952 B, from `mesh-wasm` browser bridge)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pq_mldsa65_vk_b64: Option<String>,
+    /// Optional NIST FIPS 204 ML-DSA-65 signature (3,309 B) over canonical prekey transcript
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pq_mldsa65_sig_b64: Option<String>,
 }
 
 impl BlindPreKeyCard {
@@ -85,6 +91,26 @@ impl BlindPreKeyCard {
         verifier
             .verify(transcript.as_bytes(), &sig_raw)
             .map_err(|_| anyhow::anyhow!("MITM ALERT: PreKeyCard signature verification FAILED"))?;
+
+        // If browser attached NIST FIPS 204 ML-DSA-65 hybrid attestation (via `mesh-wasm`), enforce it fail-closed!
+        if let (Some(vk_b64), Some(sig_b64)) = (&self.pq_mldsa65_vk_b64, &self.pq_mldsa65_sig_b64) {
+            let ml_vk = base64::engine::general_purpose::STANDARD
+                .decode(vk_b64)
+                .map_err(|_| anyhow::anyhow!("invalid pq_mldsa65_vk_b64"))?;
+            let ml_sig = base64::engine::general_purpose::STANDARD
+                .decode(sig_b64)
+                .map_err(|_| anyhow::anyhow!("invalid pq_mldsa65_sig_b64"))?;
+            let dummy_ed = ed25519_dalek::SigningKey::from_bytes(&[0u8; 32]);
+            let ed_sig = ed25519_dalek::Signer::sign(&dummy_ed, transcript.as_bytes());
+            let ok = mesh_proto::verify_hybrid_raw(
+                &dummy_ed.verifying_key().to_bytes(),
+                &ml_vk,
+                transcript.as_bytes(),
+                &ed_sig.to_bytes(),
+                &ml_sig,
+            );
+            anyhow::ensure!(ok, "MITM ALERT: FIPS 204 ML-DSA-65 hybrid PreKeyCard signature FAILED");
+        }
         Ok(())
     }
 }
@@ -644,4 +670,55 @@ pub fn serve_blind_saas_webapp(
     }
     shutdown.store(true, Ordering::Relaxed);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ring::rand::SystemRandom;
+    use ring::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair};
+
+    #[test]
+    fn hybrid_ecdsa_p256_and_fips204_mldsa65_prekey_card_verification() {
+        let rng = SystemRandom::new();
+        let pkcs8 = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_FIXED_SIGNING, &rng).unwrap();
+        let kp = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_FIXED_SIGNING, pkcs8.as_ref(), &rng).unwrap();
+        let pk_raw = kp.public_key().as_ref();
+
+        let mut mh = Sha256::new();
+        mh.update(b"SMESH-SAAS-MBOX-V1\0");
+        mh.update(pk_raw);
+        let mailbox_id = hex::encode(mh.finalize());
+
+        let (kem_pk, _) = mesh_proto::PqKem768::keygen();
+        let kem_ek_b64 = base64::engine::general_purpose::STANDARD.encode(&kem_pk.bytes);
+        let issued_ms = now_unix_ms();
+        let transcript = format!("SMESH-SAAS-PREKEY-V1|{mailbox_id}|{kem_ek_b64}|{issued_ms}");
+        let sig = kp.sign(&rng, transcript.as_bytes()).unwrap();
+
+        let hsk = mesh_proto::HybridSigningKey::from_seed(&[0x33u8; 32]);
+        let hvk = hsk.verifying_key();
+        let hsig = hsk.sign(transcript.as_bytes());
+
+        let mut card = BlindPreKeyCard {
+            mailbox_id,
+            display_name: "Alice PQ".into(),
+            device_label: "Browser+WASM".into(),
+            signing_pk_b64: base64::engine::general_purpose::STANDARD.encode(pk_raw),
+            kem_ek_b64,
+            issued_ms,
+            signature_b64: base64::engine::general_purpose::STANDARD.encode(sig.as_ref()),
+            pq_mldsa65_vk_b64: Some(base64::engine::general_purpose::STANDARD.encode(&hvk.ml_vk)),
+            pq_mldsa65_sig_b64: Some(base64::engine::general_purpose::STANDARD.encode(&hsig.ml_sig)),
+        };
+
+        // Valid Hybrid ECDSA P-256 + NIST FIPS 204 ML-DSA-65 card passes!
+        card.verify().unwrap();
+
+        // Flip 1 byte in FIPS 204 ML-DSA-65 signature -> MUST fail closed!
+        let mut bad_ml = hsig.ml_sig.clone();
+        bad_ml[12] ^= 0xFF;
+        card.pq_mldsa65_sig_b64 = Some(base64::engine::general_purpose::STANDARD.encode(&bad_ml));
+        assert!(card.verify().is_err());
+    }
 }

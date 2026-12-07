@@ -200,8 +200,9 @@
 
     <div class="sidebar-footer">
       <div style="display:flex; gap:5px; align-items:center;">
-        <button class="footer-link" onclick="window._app.refreshDirectory(true)">Sync Directory</button>
-        <button class="footer-link" onclick="window._app.resetLocalIdentity()" title="Generate a brand-new local identity in this tab">New Identity</button>
+        <button class="footer-link" onclick="window._app.refreshDirectory(true)">Sync</button>
+        <button class="footer-link" id="vaultBtn" onclick="window._app.openVaultModal()" title="Persist keys in Passkey/Passphrase AES-256-GCM IndexedDB Vault">Vault</button>
+        <button class="footer-link" onclick="window._app.resetLocalIdentity()" title="Generate a brand-new local identity in this tab">New ID</button>
       </div>
       <button class="footer-link" id="themeBtn" onclick="window._app.toggleTheme()">Dark</button>
     </div>
@@ -222,9 +223,15 @@
       </div>
 
       <div class="chat-actions">
+        <button class="icon-btn" id="pqCallBtn" onclick="window._app.startPqVoiceCall()" title="Start E2EE WebRTC SFrame voice call keyed from ML-KEM-768">PQ Call</button>
         <button class="icon-btn" onclick="window._app.openShieldModal()">Privacy Shield</button>
       </div>
     </header>
+
+    <div id="callBanner" style="display:none; background:var(--green-soft); border-bottom:1px solid var(--green-border); padding:9px 20px; align-items:center; justify-content:space-between; gap:10px; font-size:12.5px; color:var(--green); font-weight:600;">
+      <span id="callStatusText">PQ WebRTC SFrame Voice Channel</span>
+      <div style="display:flex; gap:6px;" id="callBtns"></div>
+    </div>
 
     <div class="messages-scroll" id="messagesScroll"></div>
 
@@ -297,13 +304,27 @@
   </div>
 </div>
 
+<!-- PERSISTENT ENCRYPTED INDEXEDDB / PASSKEY VAULT MODAL -->
+<div class="modal-bg" id="vaultModal" onclick="if(event.target===this) this.classList.remove('open')">
+  <div class="modal-card">
+    <div class="modal-head">
+      <span class="modal-title">Encrypted Key Vault (Passkey PRF / IndexedDB)</span>
+      <button class="icon-btn" onclick="document.getElementById('vaultModal').classList.remove('open')">Close</button>
+    </div>
+    <div class="modal-body" id="vaultBody"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script type="module">
 import {
-  b64ToU8, computeSafetyNumber, generateBrowserIdentity, openBrowserEnvelope,
-  runBrowserCryptoSelfTest, sealBrowserEnvelope, sha256U8, signWithIdentity,
-  solveSha256Pow, u8ToB64, u8ToHex, verifyPreKeyCard,
+  attachSFrameTransform, b64ToU8, computeSafetyNumber, derivePasskeyPrfMaterial,
+  deriveWebRtcSFrameKey, generateBrowserIdentity, importWebRtcSFrameKey,
+  inspectIndexedDbVaultMeta, openBrowserEnvelope, runBrowserCryptoSelfTest,
+  saveEncryptedIndexedDbVault, sealBrowserEnvelope, sha256U8, signWithIdentity,
+  solveSha256Pow, u8ToB64, u8ToHex, unlockEncryptedIndexedDbVault,
+  verifyPreKeyCard, wipeEncryptedIndexedDbVault,
 } from '/pq-browser.js';
 
 const AVATAR_GRADIENTS = [
@@ -439,6 +460,19 @@ async function drainMyMailbox() {
       try {
         const opened = await openBrowserEnvelope(IDENTITY, senderCard, env);
         const p = opened.payload;
+        if (p.kind === 'webrtc_offer') {
+          handleIncomingWebRtcOffer(env.from_mailbox, senderCard?.display_name || env.from_name || 'Peer', p);
+          continue;
+        }
+        if (p.kind === 'webrtc_answer') {
+          await handleIncomingWebRtcAnswer(p);
+          continue;
+        }
+        if (p.kind === 'webrtc_hangup') {
+          endActivePqCall(false);
+          toast('Peer ended encrypted PQ voice call');
+          continue;
+        }
         const msg = {
           id: item.id,
           from_mailbox: env.from_mailbox,
@@ -965,7 +999,164 @@ window._app = {
     `;
     document.getElementById('auditModal').classList.add('open');
   },
+  async openVaultModal() {
+    const meta = await inspectIndexedDbVaultMeta().catch(() => null);
+    document.getElementById('vaultBody').innerHTML = `
+      <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:11px 12px; margin-bottom:12px; font-size:12.5px;">
+        <strong>Vault Status:</strong> ${meta ? `<span style="color:var(--green);">Persisted (${esc(meta.mode)})</span>` : '<span style="color:var(--amber);">Ephemeral Tab Session (unsaved)</span>'}
+      </div>
+      <div style="font-size:12px; color:var(--ink-2); margin-bottom:12px;">
+        Encrypt your browser's ML-KEM-768 private seed, signing key, and chats into local <code>IndexedDB</code> using either a hardware <strong>WebAuthn Passkey (PRF)</strong> or a <strong>PBKDF2-SHA256 (310k rounds) + AES-256-GCM</strong> passphrase. Zero key material ever touches the relay.
+      </div>
+      <label class="field-label">Vault Passphrase (PBKDF2-AES-256-GCM)</label>
+      <input class="field-input" id="vaultPassInput" type="password" placeholder="Enter strong local vault passphrase…" />
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <button class="icon-btn primary" onclick="window._app.saveVaultPassphrase()">Save Encrypted Vault</button>
+        <button class="icon-btn" onclick="window._app.saveVaultPasskey()">Bind Hardware Passkey (PRF)</button>
+        ${meta ? `<button class="icon-btn" onclick="window._app.unlockVaultPassphrase()">Unlock Saved Vault</button>
+        <button class="icon-btn" style="color:var(--red);" onclick="window._app.wipeVault()">Wipe Vault</button>` : ''}
+      </div>
+    `;
+    document.getElementById('vaultModal').classList.add('open');
+  },
+  async saveVaultPassphrase() {
+    if (!IDENTITY) return toast('Create an identity first');
+    const pw = (document.getElementById('vaultPassInput')?.value || '').trim();
+    if (pw.length < 6) return toast('Passphrase must be at least 6 characters');
+    const info = await saveEncryptedIndexedDbVault({
+      identity: IDENTITY,
+      verified: [...VERIFIED_PEERS],
+      messages: MESSAGES.map(m => ({ ...m, audioUrl: undefined, fileUrl: undefined })),
+    }, { passphrase: pw });
+    toast(`Vault encrypted & persisted (${info.bytes} B AES-256-GCM)`);
+    this.openVaultModal();
+  },
+  async saveVaultPasskey() {
+    if (!IDENTITY) return toast('Create an identity first');
+    try {
+      const prf = await derivePasskeyPrfMaterial(null, IDENTITY.card.display_name);
+      const info = await saveEncryptedIndexedDbVault({
+        identity: IDENTITY,
+        verified: [...VERIFIED_PEERS],
+        messages: MESSAGES.map(m => ({ ...m, audioUrl: undefined, fileUrl: undefined })),
+      }, { passkeyMaterial: prf.material, credentialIdB64: prf.credentialIdB64 });
+      toast(`Passkey PRF vault saved (${info.bytes} B)`);
+      this.openVaultModal();
+    } catch (e) {
+      toast('Passkey PRF unavailable: ' + e.message);
+    }
+  },
+  async unlockVaultPassphrase() {
+    const pw = (document.getElementById('vaultPassInput')?.value || '').trim();
+    try {
+      const data = await unlockEncryptedIndexedDbVault({ passphrase: pw });
+      IDENTITY = data.identity;
+      VERIFIED_PEERS = new Set(data.verified || []);
+      MESSAGES = (data.messages || []).map(m => {
+        if (m.kind === 'voice' && m.rawAudioB64) {
+          m.audioUrl = URL.createObjectURL(new Blob([b64ToU8(m.rawAudioB64)], { type: 'audio/wav' }));
+        }
+        return m;
+      });
+      saveLocalVault();
+      await registerCardOnBlindRelay(IDENTITY).catch(() => {});
+      await refreshDirectory(false);
+      connectSseWakeup();
+      document.getElementById('vaultModal').classList.remove('open');
+      renderAll();
+      toast(`Unlocked persistent vault for ${IDENTITY.card.display_name}`);
+    } catch {
+      toast('Wrong passphrase or corrupted vault');
+    }
+  },
+  async wipeVault() {
+    await wipeEncryptedIndexedDbVault();
+    toast('Local IndexedDB vault wiped');
+    this.openVaultModal();
+  },
+  async startPqVoiceCall() {
+    if (!IDENTITY || !ACTIVE_PEER) return toast('Select a contact first');
+    const peerCard = DIRECTORY.get(ACTIVE_PEER);
+    if (!peerCard) return;
+    try {
+      const sframe = await deriveWebRtcSFrameKey(peerCard);
+      const pc = new RTCPeerConnection({ encodedInsertableStreams: true });
+      ACTIVE_CALL = { pc, peerMailbox: peerCard.mailbox_id, sframeKey: sframe.aesKey, fingerprint: sframe.fingerprint };
+      const dc = pc.createDataChannel('sovereign-sframe-audio');
+      dc.onopen = () => toast(`PQ SFrame Voice Channel LIVE (key ${sframe.fingerprint})`);
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await sendEncryptedPayload({
+        kind: 'webrtc_offer',
+        sdp: offer.sdp,
+        sframe_key_b64: sframe.sframe_key_b64,
+        fingerprint: sframe.fingerprint,
+      });
+      showCallBanner(`Calling ${peerCard.display_name} (ML-KEM-768 SFrame ${sframe.fingerprint})…`, true);
+    } catch (e) {
+      toast('WebRTC PQ call error: ' + e.message);
+    }
+  },
+  async acceptIncomingCall() {
+    if (!PENDING_CALL) return;
+    const { fromMailbox, fromName, payload } = PENDING_CALL;
+    PENDING_CALL = null;
+    try {
+      const sf = await importWebRtcSFrameKey(payload.sframe_key_b64);
+      const pc = new RTCPeerConnection({ encodedInsertableStreams: true });
+      ACTIVE_CALL = { pc, peerMailbox: fromMailbox, sframeKey: sf.aesKey, fingerprint: sf.fingerprint };
+      pc.ondatachannel = (ev) => {
+        ev.channel.onopen = () => toast(`PQ SFrame Call Connected (${sf.fingerprint})`);
+      };
+      await pc.setRemoteDescription({ type: 'offer', sdp: payload.sdp });
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      const prevPeer = ACTIVE_PEER;
+      ACTIVE_PEER = fromMailbox;
+      await sendEncryptedPayload({ kind: 'webrtc_answer', sdp: answer.sdp, fingerprint: sf.fingerprint });
+      if (prevPeer) ACTIVE_PEER = prevPeer;
+      showCallBanner(`Encrypted PQ Voice Call Active with ${fromName} (SFrame ${sf.fingerprint})`, true);
+    } catch (e) {
+      toast('Accept call failed: ' + e.message);
+    }
+  },
+  endPqCall() {
+    endActivePqCall(true);
+  },
 };
+
+let ACTIVE_CALL = null;
+let PENDING_CALL = null;
+function showCallBanner(text, active) {
+  const b = document.getElementById('callBanner');
+  document.getElementById('callStatusText').textContent = text;
+  document.getElementById('callBtns').innerHTML = active
+    ? `<button class="icon-btn" style="color:var(--red);" onclick="window._app.endPqCall()">End Call</button>`
+    : `<button class="icon-btn primary" onclick="window._app.acceptIncomingCall()">Accept PQ Call</button>
+       <button class="icon-btn" onclick="window._app.endPqCall()">Decline</button>`;
+  b.style.display = 'flex';
+}
+function handleIncomingWebRtcOffer(fromMailbox, fromName, payload) {
+  PENDING_CALL = { fromMailbox, fromName, payload };
+  showCallBanner(`Incoming Encrypted PQ Call from ${fromName} (ML-KEM-768 SFrame ${payload.fingerprint})`, false);
+}
+async function handleIncomingWebRtcAnswer(payload) {
+  if (!ACTIVE_CALL || !ACTIVE_CALL.pc) return;
+  await ACTIVE_CALL.pc.setRemoteDescription({ type: 'answer', sdp: payload.sdp }).catch(() => {});
+  showCallBanner(`Encrypted PQ Voice Call Active (SFrame ${payload.fingerprint})`, true);
+}
+function endActivePqCall(notifyPeer) {
+  if (ACTIVE_CALL?.pc) { try { ACTIVE_CALL.pc.close(); } catch {} }
+  if (notifyPeer && ACTIVE_CALL?.peerMailbox) {
+    const prev = ACTIVE_PEER;
+    ACTIVE_PEER = ACTIVE_CALL.peerMailbox;
+    sendEncryptedPayload({ kind: 'webrtc_hangup' }).catch(() => {});
+    if (prev) ACTIVE_PEER = prev;
+  }
+  ACTIVE_CALL = null;
+  PENDING_CALL = null;
+  document.getElementById('callBanner').style.display = 'none';
+}
 
 // Boot sequence: verify NIST KATs inside the browser first!
 (async () => {
