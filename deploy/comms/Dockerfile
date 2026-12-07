@@ -1,7 +1,7 @@
 # Sovereign Comms v1.1.0 — Public-Internet Hardened Blind PQ Relay Container
 # Multi-stage build: compiles statically-linked release binary, runs as non-root UID 10001.
 
-FROM rust:1.86-bookworm AS builder
+FROM rust:1.99-bookworm AS builder
 WORKDIR /src
 COPY . .
 RUN cargo build --release -p mesh-comms --bin sovereign-comms
