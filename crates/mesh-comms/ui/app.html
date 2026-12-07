@@ -651,6 +651,12 @@ async function api(method, url, payload) {
 async function loadState(isInitial) {
   STATE = await api('GET', '/api/state');
   const devs = STATE.devices || [];
+  if (isInitial) {
+    const savedMe = localStorage.getItem('smesh_active_me');
+    const savedPeer = localStorage.getItem('smesh_active_peer');
+    if (savedMe && devs.some(d => d.name === savedMe)) ME = savedMe;
+    if (savedPeer && savedPeer !== ME && devs.some(d => d.name === savedPeer)) PEER = savedPeer;
+  }
   if (!ME && devs.length) ME = devs[0].name;
   if ((!PEER || PEER === ME) && devs.length > 1) {
     PEER = devs.find(d => d.name !== ME)?.name || null;
@@ -677,7 +683,9 @@ function getSession(a, b) {
 
 function onMeChange() {
   ME = document.getElementById('meSelect').value;
+  localStorage.setItem('smesh_active_me', ME);
   if (PEER === ME) PEER = (STATE.devices || []).find(d => d.name !== ME)?.name || null;
+  if (PEER) localStorage.setItem('smesh_active_peer', PEER);
   renderAll();
 }
 
@@ -754,6 +762,7 @@ function renderSidebar() {
 
 function selectPeer(name) {
   PEER = name;
+  localStorage.setItem('smesh_active_peer', PEER);
   document.getElementById('sidebar').classList.add('mobile-hidden');
   document.getElementById('chatPane').classList.remove('mobile-hidden');
   renderSidebar();
@@ -1189,6 +1198,7 @@ async function obCreateIdentity() {
     const res = await api('POST', '/api/devices', { name, os_tag, role_tag: 'Personal Device' });
     STATE = res.state;
     ME = res.device.name;
+    localStorage.setItem('smesh_active_me', ME);
     OB_CREATED_NAME = res.device.name;
     OB_KEYGEN_MS = res.keygen_ms || 12.0;
     if (!PEER || PEER === ME) PEER = (STATE.devices || []).find(d => d.name !== ME)?.name || null;
